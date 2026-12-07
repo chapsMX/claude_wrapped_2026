@@ -1,6 +1,6 @@
 import { forwardRef, type CSSProperties } from 'react';
 import type { WrappedStats } from '@cwrapped/core';
-import { days, fmtHours, fmtInt, fmtMonth, MONTHS_SHORT } from '@/lib/format';
+import { fmtCompact, fmtHours, fmtInt, fmtSeconds, fmtShortDate, MONTHS_SHORT } from '@/lib/format';
 import { SITE_HOST } from '@/lib/site';
 import { ContribGraph } from './ContribGraph';
 
@@ -10,7 +10,7 @@ export const CARD_SIZE: Record<CardFormat, { width: number; height: number }> = 
   x: { width: 1200, height: 675 },
 };
 
-const C = { bg: '#0D0F12', dot: '#262B33', panel: '#15181D', line: '#262B33', text: '#F4F5F7', muted: '#8A93A0', lime: '#C6FF3D' };
+const C = { bg: '#0D0F12', dot: '#262B33', panel: '#15181D', line: '#262B33', text: '#F4F5F7', muted: '#8A93A0', soft: '#B8BFC9', lime: '#C6FF3D' };
 const MONO = 'var(--mono)';
 const DISPLAY = 'var(--display)';
 
@@ -19,12 +19,14 @@ const fit = (text: string, width: number, max: number) => Math.min(max, Math.flo
 
 type Props = { stats: WrappedStats; handle: string };
 
+/** Each tile: label, the big number, and a small detail line. */
 function tiles(stats: WrappedStats) {
+  const msgs = stats.bestDay?.messages ?? 0;
   return [
-    { k: '// racha', v: days(stats.streak) },
-    { k: '// días activos', v: fmtInt(stats.activeDays) },
-    { k: '// mejor mes', v: fmtMonth(stats.bestMonth?.month) },
-    { k: '// arquetipo', v: stats.archetype.name },
+    { k: '// palabras', v: fmtCompact(stats.words.total), d: `tú ${fmtCompact(stats.words.human)} · Claude ${fmtCompact(stats.words.assistant)}` },
+    { k: '// líneas de código', v: fmtCompact(stats.codeLines), d: 'escritas por Claude' },
+    { k: '// respuesta más larga', v: fmtSeconds(stats.maxResponseSeconds || null), d: `típica: ${fmtSeconds(stats.typicalResponseSeconds)}` },
+    { k: '// día más activo', v: fmtShortDate(stats.bestDay?.date ?? null), d: `${fmtInt(msgs)} ${msgs === 1 ? 'mensaje' : 'mensajes'}` },
   ];
 }
 
@@ -56,6 +58,16 @@ function MonthAxis({ size, width }: { size: number; width: number }) {
   );
 }
 
+/** Archetype block that sits right above the site bar. */
+function Archetype({ stats, scale }: { stats: WrappedStats; scale: number }) {
+  return (
+    <div style={{ border: `${Math.max(1, scale)}px solid ${C.lime}`, borderRadius: 10 * scale, padding: `${8 * scale}px ${12 * scale}px`, display: 'flex', alignItems: 'center', gap: 12 * scale, background: 'rgba(198,255,61,0.05)' }}>
+      <span style={{ background: C.lime, color: C.bg, fontWeight: 700, fontSize: 12 * scale, padding: `${1 * scale}px ${6 * scale}px`, borderRadius: 3 * scale }}>ARQUETIPO</span>
+      <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 22 * scale, color: C.text, whiteSpace: 'nowrap' }}>{stats.archetype.name}</span>
+    </div>
+  );
+}
+
 export const StoryCard = forwardRef<HTMLDivElement, Props>(function StoryCard({ stats, handle }, ref) {
   const hours = fmtHours(stats.workHours);
   const inner = 1080 - 88 * 2;
@@ -73,25 +85,26 @@ export const StoryCard = forwardRef<HTMLDivElement, Props>(function StoryCard({ 
       <div style={{ flex: '1 1 auto' }} />
 
       <div style={{ fontFamily: DISPLAY, fontWeight: 700, color: C.text, letterSpacing: '-0.03em' }}>
-        <div style={{ fontSize: 80, lineHeight: 1 }}>Este año Claude</div>
-        <div style={{ fontSize: 80, lineHeight: 1 }}>trabajó</div>
-        <div style={{ fontSize: fit(hours, inner, 300), lineHeight: 0.95, color: C.lime, letterSpacing: '-0.05em', margin: '12px 0 4px' }}>{hours}</div>
-        <div style={{ fontSize: 80, lineHeight: 1 }}>por mí</div>
+        <div style={{ fontSize: 72, lineHeight: 1 }}>Este año Claude</div>
+        <div style={{ fontSize: 72, lineHeight: 1 }}>trabajó</div>
+        <div style={{ fontSize: fit(hours, inner, 240), lineHeight: 0.95, color: C.lime, letterSpacing: '-0.05em', margin: '12px 0 4px' }}>{hours}</div>
+        <div style={{ fontSize: 72, lineHeight: 1 }}>por mí</div>
       </div>
-      <div style={{ height: 10, background: C.lime, margin: '48px -88px' }} />
+      <div style={{ height: 10, flexShrink: 0, background: C.lime, margin: '36px -88px' }} />
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
         {tiles(stats).map((t) => (
-          <div key={t.k} style={{ border: `2px solid ${C.lime}`, borderRadius: 20, padding: '24px 32px', display: 'flex', flexDirection: 'column', gap: 6, background: 'rgba(198,255,61,0.05)' }}>
+          <div key={t.k} style={{ border: `2px solid ${C.lime}`, borderRadius: 20, padding: '22px 32px', display: 'flex', flexDirection: 'column', gap: 4, background: 'rgba(198,255,61,0.05)' }}>
             <span style={{ fontSize: 26, color: C.muted }}>{t.k}</span>
             <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: fit(t.v, tileInner, 68), lineHeight: 1.1, whiteSpace: 'nowrap' }}>{t.v}</span>
+            <span style={{ fontSize: 22, color: C.soft, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.d}</span>
           </div>
         ))}
       </div>
 
-      <div style={{ marginTop: 24, background: C.panel, border: `2px solid ${C.line}`, borderRadius: 20, padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center' }}>
+      <div style={{ marginTop: 24, background: C.panel, border: `2px solid ${C.line}`, borderRadius: 20, padding: '20px 28px', display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 26, alignSelf: 'stretch' }}>
-          <span style={{ fontWeight: 700 }}>contribuciones.{stats.year}</span>
+          <span style={{ fontWeight: 700 }}>gráfica de actividad</span>
           <span style={{ color: C.muted }}>{fmtInt(stats.activeDays)} días activo</span>
         </div>
         <ContribGraph daily={stats.daily} year={stats.year} cell={13} gap={3} radius={3} />
@@ -100,7 +113,8 @@ export const StoryCard = forwardRef<HTMLDivElement, Props>(function StoryCard({ 
 
       <div style={{ flex: '1 1 auto' }} />
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: C.lime, color: C.bg, borderRadius: 16, padding: '18px 28px' }}>
+      <Archetype stats={stats} scale={1.8} />
+      <div style={{ marginTop: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: C.lime, color: C.bg, borderRadius: 16, padding: '18px 28px' }}>
         <span style={{ fontSize: 30, fontWeight: 700 }}>{SITE_HOST}</span>
         <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 40 }}>{stats.year}</span>
       </div>
@@ -115,43 +129,54 @@ export const XCard = forwardRef<HTMLDivElement, Props>(function XCard({ stats, h
   const right = 1200 - 48 * 2 - left - 40;
   const tileInner = (right - 12) / 2 - 32;
   return (
-    <div ref={ref} style={root(1200, 675, '40px 48px 36px', 14)}>
+    <div ref={ref} style={root(1200, 675, '36px 48px 32px', 14)}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderBottom: `1px solid ${C.line}`, paddingBottom: 10 }}>
         <span style={{ fontSize: 22, fontWeight: 700 }}>{handle ? `@${handle}` : 'claude wrapped'}</span>
         <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 30, color: C.lime }}>{stats.year}</span>
       </div>
 
       <div style={{ flex: '1 1 auto', display: 'grid', gridTemplateColumns: `${left}px ${right}px`, gap: 40, alignItems: 'center' }}>
-        <div style={{ fontFamily: DISPLAY, fontWeight: 700, letterSpacing: '-0.03em' }}>
-          <div style={{ fontSize: 38, lineHeight: 1.05 }}>Este año Claude trabajó</div>
-          <div style={{ fontSize: fit(hours, left, 150), lineHeight: 0.95, color: C.lime, letterSpacing: '-0.05em', margin: '8px 0 4px' }}>{hours}</div>
-          <div style={{ fontSize: 38, lineHeight: 1.05 }}>por mí</div>
-          <div style={{ height: 5, background: C.lime, margin: '22px 0 0 -48px' }} />
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div style={{ fontFamily: DISPLAY, fontWeight: 700, letterSpacing: '-0.03em' }}>
+            <div style={{ fontSize: 38, lineHeight: 1.05 }}>Este año Claude trabajó</div>
+            <div style={{ fontSize: fit(hours, left, 140), lineHeight: 0.95, color: C.lime, letterSpacing: '-0.05em', margin: '8px 0 4px' }}>{hours}</div>
+            <div style={{ fontSize: 38, lineHeight: 1.05 }}>por mí</div>
+          </div>
+          <div style={{ height: 5, background: C.lime, margin: '20px 0 0 -48px' }} />
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {tiles(stats).map((t) => (
-              <div key={t.k} style={{ border: `1px solid ${C.lime}`, borderRadius: 12, padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: 2, background: 'rgba(198,255,61,0.05)' }}>
-                <span style={{ fontSize: 14, color: C.muted }}>{t.k}</span>
-                <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: fit(t.v, tileInner, 34), lineHeight: 1.15, whiteSpace: 'nowrap' }}>{t.v}</span>
+              <div key={t.k} style={{ border: `1px solid ${C.lime}`, borderRadius: 12, padding: '8px 16px', display: 'flex', flexDirection: 'column', gap: 1, background: 'rgba(198,255,61,0.05)' }}>
+                <span style={{ fontSize: 13, color: C.muted }}>{t.k}</span>
+                <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: fit(t.v, tileInner, 32), lineHeight: 1.15, whiteSpace: 'nowrap' }}>{t.v}</span>
+                <span style={{ fontSize: 12, color: C.soft, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.d}</span>
               </div>
             ))}
           </div>
-          <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, alignSelf: 'stretch' }}>
-              <span style={{ fontWeight: 700 }}>contribuciones.{stats.year}</span>
+          <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12, padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, alignSelf: 'stretch' }}>
+              <span style={{ fontWeight: 700 }}>gráfica de actividad</span>
               <span style={{ color: C.muted }}>{fmtInt(stats.activeDays)} días activo</span>
             </div>
             <ContribGraph daily={stats.daily} year={stats.year} cell={8} gap={2} />
-            <MonthAxis size={13} width={528} />
+            <MonthAxis size={12} width={528} />
           </div>
         </div>
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: C.lime, color: C.bg, borderRadius: 10, padding: '9px 16px' }}>
-        <span style={{ fontSize: 16, fontWeight: 700 }}>{SITE_HOST}</span>
-        <span style={{ fontSize: 14 }}>No afiliado a Anthropic</span>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
+        <div style={{ alignSelf: 'flex-start' }}>
+          <Archetype stats={stats} scale={1} />
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: C.lime, color: C.bg, borderRadius: 10, padding: '9px 16px' }}>
+          <span style={{ fontSize: 16, fontWeight: 700 }}>{SITE_HOST}</span>
+          <span style={{ display: 'flex', alignItems: 'baseline', gap: 14 }}>
+            <span style={{ fontSize: 13 }}>No afiliado a Anthropic</span>
+            <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 20 }}>{stats.year}</span>
+          </span>
+        </div>
       </div>
     </div>
   );

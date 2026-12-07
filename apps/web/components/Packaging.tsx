@@ -87,7 +87,7 @@ export function PackFront({ stats, handle }: Props) {
 
       <div style={{ ...panel, gap: 6 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ color: '#F4F5F7', fontWeight: 700 }}>contribuciones.{stats.year}</span>
+          <span style={{ color: '#F4F5F7', fontWeight: 700 }}>gráfica de actividad</span>
           <span style={{ color: '#8A93A0' }}>
             {fmtInt(stats.activeDays)} días activo · racha {days(stats.streak)}
           </span>
