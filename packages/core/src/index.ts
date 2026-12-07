@@ -5,3 +5,6 @@ export { createClaudeCodeParser, type ClaudeCodeParser } from './parseClaudeCode
 export { deriveStats } from './derive.ts';
 export { pickArchetype } from './archetypes.ts';
 export { categorize, CATEGORY_LABELS } from './tools.ts';
+export { encodeAggregate, decodeAggregate, payloadFromHash, SHARE_YEAR } from './share.ts';
+export { apiCostUsd, energyKwh, PRICE_PER_MTOK, WH_PER_KTOK } from './cost.ts';
+export { codeLinesInText, codeLinesInToolInput } from './code.ts';

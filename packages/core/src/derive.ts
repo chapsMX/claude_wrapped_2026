@@ -2,6 +2,7 @@ import type { Aggregate, WrappedStats } from './types.ts';
 import { isoFromDayOfYear } from './time.ts';
 import { CATEGORY_LABELS, categoryTotals, webSearchCount } from './tools.ts';
 import { pickArchetype } from './archetypes.ts';
+import { apiCostUsd, energyKwh } from './cost.ts';
 
 function bucketSeconds(key: string): number {
   return key.startsWith('m') ? Number(key.slice(1)) * 60 : Number(key);
@@ -83,6 +84,9 @@ export function deriveStats(agg: Aggregate): WrappedStats {
     },
     // Cache reads are excluded: they re-count the same context on every turn.
     tokens: { total: realTokens + t.estimated, isEstimate: t.estimated > 0 },
+    cost: { usd: apiCostUsd(agg), isEstimate: true },
+    energyKwh: energyKwh(agg),
+    codeLines: agg.codeLines,
     workHours: Math.round((agg.workSeconds / 3600) * 10) / 10,
     activeDays: agg.daily.filter((v) => v > 0).length,
     streak: longestStreak(agg.daily),

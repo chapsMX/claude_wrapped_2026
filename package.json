@@ -2,9 +2,14 @@
   "name": "claude-wrapped",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
-    "typecheck": "tsc -p packages/core --noEmit",
+    "dev": "npm run dev -w @cwrapped/web",
+    "build": "npm run build -w @cwrapped/web",
+    "typecheck": "tsc -p packages/core --noEmit && npm run typecheck -w @cwrapped/web",
     "test": "node --import tsx --test packages/core/test/*.test.ts",
     "sample": "tsx scripts/sample.ts"
   },

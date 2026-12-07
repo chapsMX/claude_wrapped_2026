@@ -32,7 +32,8 @@ test('Claude Code: dedupes split replies, ignores plumbing and other years', () 
   assert.equal(agg.messagesHuman, 1);
   assert.equal(agg.messagesAssistant, 2);
   assert.equal(agg.chats, 1);
-  assert.deepEqual(agg.tokens, { input: 110, output: 70, cacheRead: 9000, cacheWrite: 0, estimated: 0 });
+  assert.deepEqual(agg.tokens, { input: 110, output: 70, cacheRead: 9000, cacheWrite: 0, estimated: 0, estimatedContext: 0, estimatedOutput: 0 });
+  assert.equal(agg.codeLines, 0);
   assert.equal(agg.toolCalls.Edit, 1);
   assert.equal(agg.files, 1);
   assert.equal(agg.workSeconds, 30);

@@ -20,6 +20,10 @@ export interface TokenCounts {
   cacheWrite: number;
   /** Estimated from text length (claude.ai exports carry no token counts). */
   estimated: number;
+  /** claude.ai estimate: visible conversation re-sent as input on each reply. */
+  estimatedContext: number;
+  /** claude.ai estimate: Claude's visible text and thinking. */
+  estimatedOutput: number;
 }
 
 export interface Aggregate {
@@ -53,6 +57,8 @@ export interface Aggregate {
   toolCalls: Record<string, number>;
   files: number;
   images: number;
+  /** Non-empty lines of code Claude wrote (code blocks + file/code tools). */
+  codeLines: number;
 
   longestChat: { messages: number; date: string | null };
   /** ISO date (YYYY-MM-DD, local) of the first human message in `year`. */
@@ -93,6 +99,11 @@ export interface WrappedStats {
   messages: number;
   words: { human: number; assistant: number; total: number; ratio: number };
   tokens: { total: number; isEstimate: boolean };
+  /** What the same tokens would cost on the API (USD, Sonnet-class price). */
+  cost: { usd: number; isEstimate: boolean };
+  /** Rough energy estimate in kWh. */
+  energyKwh: number;
+  codeLines: number;
   workHours: number;
   activeDays: number;
   streak: number;

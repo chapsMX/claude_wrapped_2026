@@ -4,3 +4,9 @@ node_modules
 samples/
 dist/
 .vercel
+
+# Handoffs locales (no se versionan)
+docs/HANDOFF*.md
+.next/
+next-env.d.ts
+*.tsbuildinfo

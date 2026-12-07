@@ -12,7 +12,7 @@ export function emptyAggregate(year: number, timeZone: string, source: Source): 
     messagesAssistant: 0,
     wordsHuman: 0,
     wordsAssistant: 0,
-    tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, estimated: 0 },
+    tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, estimated: 0, estimatedContext: 0, estimatedOutput: 0 },
     workSeconds: 0,
     responseHistogram: {},
     maxResponseSeconds: 0,
@@ -22,6 +22,7 @@ export function emptyAggregate(year: number, timeZone: string, source: Source): 
     toolCalls: {},
     files: 0,
     images: 0,
+    codeLines: 0,
     longestChat: { messages: 0, date: null },
     firstActivity: null,
   };
@@ -73,6 +74,7 @@ export function mergeAggregates(a: Aggregate, b: Aggregate): Aggregate {
   addRecord(out.toolCalls, b.toolCalls);
   out.files += b.files;
   out.images += b.images;
+  out.codeLines += b.codeLines;
   if (b.longestChat.messages > out.longestChat.messages) out.longestChat = { ...b.longestChat };
   if (b.firstActivity && (!out.firstActivity || b.firstActivity < out.firstActivity)) out.firstActivity = b.firstActivity;
   return out;

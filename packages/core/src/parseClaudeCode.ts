@@ -16,6 +16,7 @@ import { countWords, emptyAggregate, recordResponse } from './aggregate.ts';
 import { parseTimestamp } from './time.ts';
 import { addToolCall, considerLongestChat, inYear, recordHumanMessage } from './record.ts';
 import type { ParseOptions } from './parseClaudeAi.ts';
+import { codeLinesInText, codeLinesInToolInput } from './code.ts';
 
 interface Block {
   type?: string;
@@ -133,9 +134,13 @@ export function createClaudeCodeParser(opts: ParseOptions): ClaudeCodeParser {
 
     const content = Array.isArray(e.message.content) ? e.message.content : [];
     for (const b of content) {
-      if (b.type === 'text' && typeof b.text === 'string' && !e.isSidechain) agg.wordsAssistant += countWords(b.text);
+      if (b.type === 'text' && typeof b.text === 'string' && !e.isSidechain) {
+        agg.wordsAssistant += countWords(b.text);
+        agg.codeLines += codeLinesInText(b.text);
+      }
       if (b.type === 'tool_use') {
         addToolCall(agg, b.name);
+        agg.codeLines += codeLinesInToolInput(b.name, b.input);
         const path = b.input?.file_path ?? b.input?.notebook_path;
         if (typeof b.name === 'string' && FILE_TOOLS.has(b.name) && typeof path === 'string') files.add(path);
       }

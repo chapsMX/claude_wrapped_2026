@@ -7,12 +7,14 @@ import type { Aggregate } from './types.ts';
 import { countWords, emptyAggregate, estimateTokens, recordResponse } from './aggregate.ts';
 import { parseTimestamp } from './time.ts';
 import { addToolCall, considerLongestChat, inYear, recordHumanMessage } from './record.ts';
+import { codeLinesInText, codeLinesInToolInput } from './code.ts';
 
 interface ContentBlock {
   type?: string;
   text?: string;
   thinking?: string;
   name?: string;
+  input?: unknown;
   start_timestamp?: string;
   stop_timestamp?: string;
 }
@@ -61,6 +63,8 @@ export function parseClaudeAiExport(data: unknown, opts: ParseOptions): Aggregat
   if (!Array.isArray(data)) throw new Error('El archivo no parece un export de Claude (se esperaba una lista de conversaciones).');
   const agg = emptyAggregate(opts.year, opts.timeZone, 'claude-ai');
   let chars = 0;
+  let contextChars = 0;
+  let outputChars = 0;
 
   for (const conv of data as Conversation[]) {
     const messages = [...(conv.chat_messages ?? [])].sort((a, b) =>
@@ -68,6 +72,8 @@ export function parseClaudeAiExport(data: unknown, opts: ParseOptions): Aggregat
     );
     let inYearCount = 0;
     let pendingHuman: Date | null = null;
+    /** Visible conversation so far: what each reply has to read again. */
+    let running = 0;
 
     for (const m of messages) {
       const created = parseTimestamp(m.created_at);
@@ -75,10 +81,11 @@ export function parseClaudeAiExport(data: unknown, opts: ParseOptions): Aggregat
 
       if (m.sender === 'human') {
         pendingHuman = null;
+        const text = textOf(m);
+        running += text.length;
         if (!recordHumanMessage(agg, created)) continue;
         inYearCount += 1;
         pendingHuman = created;
-        const text = textOf(m);
         agg.wordsHuman += countWords(text);
         chars += text.length;
         agg.files += Array.isArray(m.files) ? m.files.length : 0;
@@ -86,17 +93,30 @@ export function parseClaudeAiExport(data: unknown, opts: ParseOptions): Aggregat
         continue;
       }
 
-      if (m.sender !== 'assistant' || !inYear(agg, created)) continue;
+      if (m.sender !== 'assistant') continue;
+      const text = textOf(m);
+      if (!inYear(agg, created)) {
+        running += text.length;
+        continue;
+      }
       inYearCount += 1;
       agg.messagesAssistant += 1;
-      const text = textOf(m);
       agg.wordsAssistant += countWords(text);
+      agg.codeLines += codeLinesInText(text);
       chars += text.length;
+      contextChars += running;
+      let produced = text.length;
       for (const b of m.content ?? []) {
-        if (b.type === 'thinking' && typeof b.thinking === 'string') chars += b.thinking.length;
-        else if (b.type === 'tool_use') addToolCall(agg, b.name);
-        else if (b.type === 'image') agg.images += 1;
+        if (b.type === 'thinking' && typeof b.thinking === 'string') {
+          chars += b.thinking.length;
+          produced += b.thinking.length;
+        } else if (b.type === 'tool_use') {
+          addToolCall(agg, b.name);
+          agg.codeLines += codeLinesInToolInput(b.name, b.input);
+        } else if (b.type === 'image') agg.images += 1;
       }
+      outputChars += produced;
+      running += text.length;
       agg.files += Array.isArray(m.files) ? m.files.length : 0;
       if (pendingHuman) {
         const end = finishedAt(m);
@@ -112,5 +132,7 @@ export function parseClaudeAiExport(data: unknown, opts: ParseOptions): Aggregat
   }
 
   agg.tokens.estimated = estimateTokens(chars);
+  agg.tokens.estimatedContext = estimateTokens(contextChars);
+  agg.tokens.estimatedOutput = estimateTokens(outputChars);
   return agg;
 }
