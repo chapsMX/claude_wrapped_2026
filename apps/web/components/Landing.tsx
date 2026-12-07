@@ -1,6 +1,8 @@
 'use client';
 import { useRef, useState } from 'react';
 import { Dropzone } from './Dropzone';
+import type { Picked } from '@/lib/inputs';
+import { ClaudeMark } from './ClaudeMark';
 
 export function CliCommand() {
   const [copied, setCopied] = useState(false);
@@ -31,11 +33,31 @@ export function ClaudeAiSteps() {
       <li>
         Ve a <b>Privacy</b> y da clic en <b>Export data</b>.
       </li>
-      <li>Claude te manda un correo con el enlace de descarga; puede tardar unos minutos.</li>
       <li>
-        Descarga y busca el archivo <b>conversations-000.zip</b>. Súbelo aquí tal cual, sin descomprimir. Si se
-        descargó como <b>.dms</b>, también funciona: súbelo así. Los demás archivos del export no hacen falta.
+        En unos minutos te llega un correo de Claude con un archivo <b>.json</b> (un índice de enlaces). Suéltalo aquí:
+        te damos el botón directo para bajar <b>conversations-000.zip</b>. Los enlaces vencen en 24 horas.
       </li>
+      <li>
+        Suelta <b>conversations-000.zip</b> tal cual, sin descomprimir. Si se descargó como <b>.dms</b>, también
+        funciona. Los demás archivos del export no hacen falta.
+      </li>
+    </ol>
+  );
+}
+
+export function ClaudeCodeSteps() {
+  return (
+    <ol className="steps">
+      <li>
+        Tus sesiones de Claude Code viven solo en tu compu, en la carpeta <b>.claude/projects</b> de tu usuario. No vienen
+        en el export de claude.ai.
+      </li>
+      <li>
+        Da clic en <b>Elegir carpeta de Claude Code</b> y abre tu carpeta de usuario → <b>.claude</b> → <b>projects</b>.
+        En Mac, si no ves <b>.claude</b>, presiona <b>Cmd + Shift + .</b> para mostrar carpetas ocultas. En Windows está en{' '}
+        <b>C:\Users\tu_usuario\.claude\projects</b>.
+      </li>
+      <li>También puedes arrastrar la carpeta junto con tu ZIP: se suman solas.</li>
     </ol>
   );
 }
@@ -58,14 +80,17 @@ export function useExportHelp() {
         <button className="modal-close" onClick={close} aria-label="Cerrar">
           ×
         </button>
-        <h2 id="export-help-title">¿Cómo descargo mi información de claude.ai?</h2>
-        <p className="modal-sub">Tu archivo se lee en este dispositivo y nunca se sube.</p>
+        <h2 id="export-help-title">¿Cómo consigo mis datos de Claude?</h2>
+        <p className="modal-sub">Tus archivos se leen en este dispositivo y nunca se suben.</p>
         <h3>claude.ai (en el navegador)</h3>
         <ClaudeAiSteps />
+        <h3>Claude Code (terminal)</h3>
+        <ClaudeCodeSteps />
         <div className="modal-note">
-          Solo leemos <b>conversations-000.zip</b>, y de ahí solo contamos: chats, mensajes, palabras, horarios y
-          herramientas. El texto de tus chats no se guarda ni se manda a ningún lado. ¿Usas la app de escritorio o el
-          celular? El export se pide desde claude.ai en el navegador.
+          Solo leemos <b>conversations-000.zip</b> y los archivos <b>.jsonl</b> de tus sesiones de Claude Code, y de ahí solo
+          contamos: chats, mensajes, palabras, horarios, tokens y herramientas. El texto de tus chats no se guarda ni se
+          manda a ningún lado. ¿Usas la app de escritorio o el celular? El export se pide desde claude.ai en el
+          navegador.
         </div>
       </div>
     </dialog>
@@ -103,24 +128,28 @@ const FAQ: { q: string; a: (openHelp: () => void) => React.ReactNode }[] = [
     q: '¿Cómo exporto mi data?',
     a: (openHelp) => (
       <>
-        Desde claude.ai: Settings → Privacy → Export data, y te llega un correo con el ZIP.{' '}
+        Desde claude.ai: Settings → Privacy → Export data. Te llega un correo con un JSON; suéltalo aquí y te damos el
+        enlace a tu ZIP. Si usas Claude Code, suelta también tu carpeta <code>.claude/projects</code>: todo se suma en
+        un solo Wrapped.{' '}
         <button className="linkbtn" onClick={openHelp}>
           Ver los pasos completos
         </button>
-        . Si usas Claude Code, corre <code>npx cwrapped</code> en tu terminal: cuenta todo en tu compu y abre esta
-        página con tus números.
+        .
       </>
     ),
   },
 ];
 
-export function Landing({ onFile }: { onFile: (f: File) => void }) {
+export function Landing({ onPick }: { onPick: (p: Picked[]) => void }) {
   const help = useExportHelp();
   return (
     <>
       <section className="hero">
         <h1>
-          Claude Wrapped <em>2026</em>
+          <ClaudeMark className="title-mark" />
+          <span>
+            Claude Wrapped <em>2026</em>
+          </span>
         </h1>
         <div className="lime-rule" aria-hidden />
         <p>
@@ -139,11 +168,11 @@ export function Landing({ onFile }: { onFile: (f: File) => void }) {
         </p>
         <div className="paths">
           <div className="panel">
-            <span className="label">// opción 1</span>
-            <h3 className="h2">claude.ai</h3>
-            <Dropzone onFile={onFile} />
+            <span className="label">// opción 1 · en tu navegador</span>
+            <h3 className="h2">claude.ai + Claude Code</h3>
+            <Dropzone onPick={onPick} />
             <button className="linkbtn help-link" onClick={help.open}>
-              ¿Cómo descargo mi información de claude.ai?
+              ¿Cómo consigo mis datos de claude.ai y Claude Code?
             </button>
           </div>
           <div className="panel">

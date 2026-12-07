@@ -7,7 +7,8 @@ import { CARD_SIZE, StoryCard, XCard, type CardFormat } from './ShareCard';
 import { PackBack, PackFront, PACK_SIZE } from './Packaging';
 import { Scaled } from './Scaled';
 import { Dropzone } from './Dropzone';
-import { ClaudeAiSteps, CliCommand } from './Landing';
+import { ClaudeAiSteps, ClaudeCodeSteps } from './Landing';
+import type { Picked } from '@/lib/inputs';
 
 export type OnOrder = (aggregate: Aggregate, handle: string) => void;
 
@@ -19,7 +20,7 @@ type Props = {
   aggregate: Aggregate;
   handle: string;
   onHandle: (h: string) => void;
-  onFile: (f: File) => void;
+  onPick: (p: Picked[]) => void;
 };
 
 function CardSection({ stats, handle }: { stats: WrappedStats; handle: string }) {
@@ -90,7 +91,7 @@ function CardSection({ stats, handle }: { stats: WrappedStats; handle: string })
   );
 }
 
-export function Results({ stats, aggregate, handle, onHandle, onFile }: Props) {
+export function Results({ stats, aggregate, handle, onHandle, onPick }: Props) {
   const hasAi = stats.sources.includes('claude-ai');
   const hasCode = stats.sources.includes('claude-code');
 
@@ -158,19 +159,20 @@ export function Results({ stats, aggregate, handle, onHandle, onFile }: Props) {
           <span className="label">// suma la otra fuente</span>
           {hasAi ? (
             <>
-              <h2 className="h2">¿También usas Claude Code?</h2>
+              <h2 className="h2">¿También programas con Claude Code?</h2>
               <p className="label" style={{ marginTop: 0 }}>
-                Corre esto en tu terminal. Abrirá esta página en este navegador y se sumará a lo que ya ves.
+                Tu export de claude.ai no incluye las sesiones de la terminal: viven solo en tu compu. Suelta tu carpeta y se
+                suman a lo que ya ves.
               </p>
-              <CliCommand />
+              <ClaudeCodeSteps />
             </>
           ) : (
             <>
               <h2 className="h2">¿También usas claude.ai?</h2>
               <ClaudeAiSteps />
-              <Dropzone onFile={onFile} compact />
             </>
           )}
+          <Dropzone onPick={onPick} compact />
         </section>
       )}
     </div>

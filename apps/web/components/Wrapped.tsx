@@ -1,7 +1,8 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { decodeAggregate, deriveStats, payloadFromHash, type Aggregate } from '@cwrapped/core';
-import { processFile, type Progress } from '@/lib/processFile';
+import { processInputs, type Progress } from '@/lib/processFile';
+import { sortInputs, type ExportLink, type Picked } from '@/lib/inputs';
 import { addPart, clearParts, combine, loadParts } from '@/lib/store';
 import { SITE_HOST, YEAR } from '@/lib/site';
 import { Landing } from './Landing';
@@ -9,14 +10,15 @@ import { Results } from './Results';
 
 type Phase = 'boot' | 'landing' | 'processing' | 'results';
 
-function ProgressView({ progress, fileName }: { progress: Progress | null; fileName: string }) {
+function ProgressView({ progress, what }: { progress: Progress | null; what: string }) {
   const parsing = progress?.phase === 'parse';
   const pct = Math.round((progress?.ratio ?? 0) * 100);
+  const title = parsing ? 'Contando tus chats…' : progress?.phase === 'code' ? 'Leyendo tus sesiones de Claude Code…' : `Abriendo ${what}…`;
   return (
     <section className="panel progress" aria-live="polite">
       <span className="label">// procesando en tu navegador</span>
       <h2 className="h2" style={{ margin: 0 }}>
-        {parsing ? 'Contando tus chats…' : `Abriendo ${fileName}…`}
+        {title}
       </h2>
       <div className={`bar${parsing ? ' indeterminate' : ''}`}>
         <div style={{ width: `${pct}%` }} />
@@ -26,12 +28,52 @@ function ProgressView({ progress, fileName }: { progress: Progress | null; fileN
   );
 }
 
+/** Shown after dropping the export email's JSON: one direct link per conversations file. */
+function ExportLinks({ links, onClose }: { links: ExportLink[]; onClose: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  // The drop zone sits lower on the page: bring this panel into view.
+  useEffect(() => {
+    void ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [links]);
+  return (
+    <section ref={ref} className="manifest" aria-live="polite">
+      <div>
+        <span className="label">// ese es el índice del correo</span>
+        <h2 className="h2">Ahora baja tu conversations-000.zip</h2>
+        <p className="lead">
+          El JSON solo trae enlaces. Da clic abajo: se abre claude.ai con tu sesión y se descarga el archivo. Luego
+          suéltalo aquí. Los enlaces vencen en 24 horas y a veces solo sirven una vez.
+        </p>
+      </div>
+      <div className="manifest-links">
+        {links.map((l) => (
+          <a key={l.url} className="btn" href={l.url} target="_blank" rel="noopener noreferrer">
+            Descargar {l.filename}
+          </a>
+        ))}
+        <button className="linkbtn" onClick={onClose}>
+          Cerrar
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function describe(ai: number, code: number): string {
+  const bits: string[] = [];
+  if (ai) bits.push(ai === 1 ? 'tu export de claude.ai' : `${ai} partes de tu export`);
+  if (code) bits.push(`${code} ${code === 1 ? 'sesión' : 'sesiones'} de Claude Code`);
+  return bits.join(' y ');
+}
+
 export function Wrapped() {
   const [phase, setPhase] = useState<Phase>('boot');
   const [parts, setParts] = useState<Aggregate[]>([]);
   const [progress, setProgress] = useState<Progress | null>(null);
-  const [fileName, setFileName] = useState('');
+  const [what, setWhat] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [links, setLinks] = useState<ExportLink[]>([]);
   const [handle, setHandle] = useState('');
 
   // Start: stored parts from earlier visits + stats from the CLI in the URL fragment.
@@ -64,20 +106,36 @@ export function Wrapped() {
   const aggregate = useMemo(() => combine(parts), [parts]);
   const stats = useMemo(() => (aggregate ? deriveStats(aggregate) : null), [aggregate]);
 
-  const onFile = useCallback(
-    async (file: File) => {
-      const back: Phase = parts.length ? 'results' : 'landing';
+  const onPick = useCallback(
+    async (picked: Picked[]) => {
       setError('');
-      setFileName(file.name);
+      setNotice('');
+      const sorted = await sortInputs(picked);
+      if (sorted.links.length) setLinks(sorted.links);
+
+      if (!sorted.claudeAi.length && !sorted.claudeCode.length) {
+        if (sorted.links.length) return;
+        setError(
+          sorted.otherExportZips.length
+            ? `Ese archivo (${sorted.otherExportZips[0]}) no trae tus chats. Del export de Claude, el que sirve es conversations-000.zip.`
+            : 'No encontramos nada que podamos leer. Sube conversations-000.zip, el JSON del correo o tu carpeta de Claude Code (.claude/projects).',
+        );
+        return;
+      }
+
+      const back: Phase = parts.length ? 'results' : 'landing';
+      setLinks([]);
+      setWhat(describe(sorted.claudeAi.length, sorted.claudeCode.length));
       setProgress(null);
       setPhase('processing');
       window.scrollTo({ top: 0 });
       try {
-        const agg = await processFile(file, setProgress);
-        setParts((p) => addPart(p, agg));
+        const { parts: fresh, warnings } = await processInputs(sorted.claudeAi, sorted.claudeCode, setProgress);
+        setParts((p) => fresh.reduce((acc, agg) => addPart(acc, agg), p));
+        if (warnings.length) setNotice(warnings.join(' '));
         setPhase('results');
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'No pudimos procesar el archivo.');
+        setError(err instanceof Error ? err.message : 'No pudimos procesar tus archivos.');
         setPhase(back);
       }
     },
@@ -89,6 +147,7 @@ export function Wrapped() {
     setParts([]);
     setHandle('');
     setError('');
+    setNotice('');
     setPhase('landing');
   };
 
@@ -104,11 +163,13 @@ export function Wrapped() {
           {error}
         </div>
       )}
+      {notice && <div className="notice">{notice}</div>}
+      {links.length > 0 && phase !== 'processing' && <ExportLinks links={links} onClose={() => setLinks([])} />}
 
-      {phase === 'landing' && <Landing onFile={onFile} />}
-      {phase === 'processing' && <ProgressView progress={progress} fileName={fileName} />}
+      {phase === 'landing' && <Landing onPick={onPick} />}
+      {phase === 'processing' && <ProgressView progress={progress} what={what} />}
       {phase === 'results' && stats && aggregate && (
-        <Results stats={stats} aggregate={aggregate} handle={handle} onHandle={setHandle} onFile={onFile} />
+        <Results stats={stats} aggregate={aggregate} handle={handle} onHandle={setHandle} onPick={onPick} />
       )}
 
       <footer className="footer">

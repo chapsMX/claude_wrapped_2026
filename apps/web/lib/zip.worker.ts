@@ -1,16 +1,16 @@
 /// <reference lib="webworker" />
 /**
- * Runs off the main thread: streams the export ZIP, pulls out only
- * conversations.json, parses it and posts back the Aggregate (counters only).
- * No chat text ever leaves this worker, and nothing is sent over the network.
+ * Runs off the main thread. Reads the claude.ai export (only conversations.json)
+ * and Claude Code session logs (.jsonl), and posts back one Aggregate per source
+ * (counters only). No chat text leaves this worker; nothing goes over the network.
  */
 import { Unzip, UnzipInflate, type UnzipFile } from 'fflate';
-import { parseClaudeAiExport, type Aggregate } from '@cwrapped/core';
+import { createClaudeCodeParser, mergeAggregates, parseClaudeAiExport, type Aggregate } from '@cwrapped/core';
 
-export type WorkerRequest = { file: File; year: number; timeZone: string };
+export type WorkerRequest = { claudeAi: File[]; claudeCode: File[]; year: number; timeZone: string };
 export type WorkerResponse =
-  | { type: 'progress'; phase: 'unzip' | 'parse'; ratio: number }
-  | { type: 'done'; aggregate: Aggregate }
+  | { type: 'progress'; phase: 'unzip' | 'parse' | 'code'; ratio: number }
+  | { type: 'done'; claudeAi: Aggregate | null; claudeCode: Aggregate | null; warnings: string[] }
   | { type: 'error'; message: string };
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -20,10 +20,24 @@ class UserError extends Error {}
 
 const TARGET = /(^|\/)conversations\.json$/i;
 
-async function extractConversations(file: File): Promise<Uint8Array> {
+/** Throttled progress over all input bytes. */
+function progressTracker(total: number) {
+  let done = 0;
+  let last = 0;
+  return (phase: 'unzip' | 'parse' | 'code', bytes: number) => {
+    done += bytes;
+    const now = performance.now();
+    if (now - last > 80) {
+      last = now;
+      post({ type: 'progress', phase, ratio: total ? Math.min(1, done / total) : 0 });
+    }
+  };
+}
+
+async function extractConversations(file: File, tick: ReturnType<typeof progressTracker>): Promise<Uint8Array> {
   const magic = new Uint8Array(await file.slice(0, 4).arrayBuffer());
   if (magic[0] !== 0x50 || magic[1] !== 0x4b) {
-    throw new UserError('Ese archivo no es un ZIP. Sube el conversations-000.zip tal como llegó en el correo de Claude.');
+    throw new UserError(`${file.name} no es un ZIP. Sube el conversations-000.zip tal como lo bajaste.`);
   }
   const chunks: Uint8Array[] = [];
   let found = false;
@@ -46,7 +60,6 @@ async function extractConversations(file: File): Promise<Uint8Array> {
 
   const reader = file.stream().getReader();
   let read = 0;
-  let lastPost = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) {
@@ -57,26 +70,23 @@ async function extractConversations(file: File): Promise<Uint8Array> {
     try {
       unzip.push(value);
     } catch {
-      throw new UserError('Ese archivo no es un ZIP válido. Sube el conversations-000.zip tal como llegó en el correo.');
+      throw new UserError(`${file.name} no es un ZIP válido. Vuelve a descargarlo.`);
     }
-    if (failure) throw new UserError('El ZIP está dañado. Vuelve a descargarlo del correo de Claude.');
+    if (failure) throw new UserError(`${file.name} está dañado. Vuelve a descargarlo.`);
+    tick('unzip', value.length);
     if (finished) {
       void reader.cancel();
+      tick('unzip', file.size - read);
       break;
-    }
-    const now = performance.now();
-    if (now - lastPost > 80) {
-      lastPost = now;
-      post({ type: 'progress', phase: 'unzip', ratio: read / file.size });
     }
   }
 
   if (!found) {
     throw new UserError(
-      'No encontramos conversations.json en ese ZIP. Del correo de Claude, sube el archivo que se llama conversations-000.zip (los demás no sirven aquí).',
+      `No encontramos conversations.json en ${file.name}. Del export de Claude, el que sirve es conversations-000.zip.`,
     );
   }
-  if (!finished) throw new UserError('El ZIP está incompleto. Vuelve a descargarlo del correo de Claude.');
+  if (!finished) throw new UserError(`${file.name} está incompleto. Vuelve a descargarlo.`);
 
   const total = chunks.reduce((a, c) => a + c.length, 0);
   const out = new Uint8Array(total);
@@ -88,42 +98,88 @@ async function extractConversations(file: File): Promise<Uint8Array> {
   return out;
 }
 
-self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
-  const { file, year, timeZone } = e.data;
-  try {
-    const isJson = /\.json$/i.test(file.name);
-    const bytes = isJson ? new Uint8Array(await file.arrayBuffer()) : await extractConversations(file);
+async function readClaudeAi(files: File[], year: number, timeZone: string, tick: ReturnType<typeof progressTracker>): Promise<Aggregate> {
+  let result: Aggregate | null = null;
+  for (const file of files) {
+    let bytes: Uint8Array;
+    if (/\.json$/i.test(file.name)) {
+      bytes = new Uint8Array(await file.arrayBuffer());
+      tick('unzip', file.size);
+    } else bytes = await extractConversations(file, tick);
     post({ type: 'progress', phase: 'parse', ratio: 0 });
 
     let data: unknown;
     try {
       data = JSON.parse(new TextDecoder().decode(bytes));
     } catch {
-      throw new UserError('conversations.json no se pudo leer. Vuelve a descargar el export.');
+      throw new UserError(`No pudimos leer conversations.json de ${file.name}. Vuelve a descargar el export.`);
     }
-    if (!Array.isArray(data)) {
-      throw new UserError('Ese archivo no parece un export de claude.ai. Sube conversations-000.zip.');
-    }
-
-    let aggregate: Aggregate;
+    if (!Array.isArray(data)) throw new UserError(`${file.name} no parece un export de claude.ai.`);
+    let agg: Aggregate;
     try {
-      aggregate = parseClaudeAiExport(data, { year, timeZone });
+      agg = parseClaudeAiExport(data, { year, timeZone });
     } catch (err) {
       throw new UserError(err instanceof Error ? err.message : 'No pudimos leer tu export.');
     }
-    if (aggregate.messagesHuman === 0) {
-      throw new UserError(
-        `Tu export no tiene mensajes de ${year}. Si acabas de pedirlo, revisa que sea de tu cuenta actual.`,
-      );
+    // Large exports can come in several parts (conversations-000, -001…): they add up.
+    result = result ? mergeAggregates(result, agg) : agg;
+  }
+  return result!;
+}
+
+async function readClaudeCode(files: File[], year: number, timeZone: string, tick: ReturnType<typeof progressTracker>): Promise<Aggregate> {
+  const parser = createClaudeCodeParser({ year, timeZone });
+  for (const file of files) {
+    const reader = file.stream().pipeThrough(new TextDecoderStream()).getReader();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const lines = (buf + value).split('\n');
+      buf = lines.pop() ?? '';
+      for (const line of lines) parser.addLine(line);
+      tick('code', value.length);
     }
-    post({ type: 'done', aggregate });
+    if (buf) parser.addLine(buf);
+  }
+  return parser.finish();
+}
+
+self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
+  const { claudeAi, claudeCode, year, timeZone } = e.data;
+  const total = [...claudeAi, ...claudeCode].reduce((a, f) => a + f.size, 0);
+  const tick = progressTracker(total);
+  const warnings: string[] = [];
+  let ai: Aggregate | null = null;
+  let code: Aggregate | null = null;
+
+  try {
+    if (claudeAi.length) {
+      ai = await readClaudeAi(claudeAi, year, timeZone, tick);
+      if (ai.messagesHuman === 0) {
+        ai = null;
+        const msg = `Tu export de claude.ai no tiene mensajes de ${year}.`;
+        if (!claudeCode.length) throw new UserError(`${msg} Si acabas de pedirlo, revisa que sea de tu cuenta actual.`);
+        warnings.push(msg);
+      }
+    }
+    if (claudeCode.length) {
+      code = await readClaudeCode(claudeCode, year, timeZone, tick);
+      if (code.messagesHuman === 0) {
+        code = null;
+        const msg = `Tu carpeta de Claude Code no tiene sesiones de ${year}.`;
+        if (!ai) throw new UserError(msg);
+        warnings.push(msg);
+      }
+    }
+    post({ type: 'done', claudeAi: ai, claudeCode: code, warnings });
   } catch (err) {
     const message =
       err instanceof UserError
         ? err.message
         : err instanceof RangeError
-          ? 'Tu export es demasiado grande para este navegador. Prueba en Chrome o en una compu con más memoria.'
-          : 'Algo falló al procesar el archivo. Intenta de nuevo.';
+          ? 'Tus datos son demasiado grandes para este navegador. Prueba en Chrome o en una compu con más memoria.'
+          : 'Algo falló al procesar tus archivos. Intenta de nuevo.';
     post({ type: 'error', message });
   }
 };

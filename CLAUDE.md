@@ -10,7 +10,7 @@ Producto de Chaps (México): un Wrapped anual del uso de Claude. Gratis: una tar
 - **UI y copy en español (México), informal.**
 - `packages/core` no tiene dependencias y corre en navegador y Node. Toda la lógica de stats vive ahí; las apps solo la consumen.
 - Los números que muestra cualquier tarjeta, empaque o PDF salen de `deriveStats()`. No calcular stats en la UI.
-- La marca y el diseño no imitan a Anthropic: nada de logo de Claude ni mascota de Claude Code. Siempre lleva "No afiliado a Anthropic".
+- La marca y el diseño no imitan a Anthropic: nada de mascota de Claude Code. El logo de Claude solo va junto al título de la landing (`apps/web/components/ClaudeMark.tsx`, decisión de Chaps); no se usa en la tarjeta para compartir, el empaque ni el PDF. Siempre lleva "No afiliado a Anthropic".
 
 ## Comandos
 
