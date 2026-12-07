@@ -1,0 +1,119 @@
+/**
+ * Data model for Claude Wrapped.
+ *
+ * Every parser (claude.ai export ZIP, Claude Code logs via the CLI) produces an
+ * `Aggregate`: plain, summable counters only. Two aggregates can be merged with
+ * `mergeAggregates`, which is how a user who uses both claude.ai and Claude Code
+ * gets one Wrapped. The final, display-ready numbers (`WrappedStats`) are always
+ * derived from an aggregate with `deriveStats`, never stored.
+ *
+ * No message text ever leaves the parser: aggregates hold counts, never content.
+ */
+
+export type Source = 'claude-ai' | 'claude-code';
+
+export interface TokenCounts {
+  /** Real token usage reported by Claude Code. */
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  /** Estimated from text length (claude.ai exports carry no token counts). */
+  estimated: number;
+}
+
+export interface Aggregate {
+  schema: 1;
+  year: number;
+  timeZone: string;
+  sources: Source[];
+
+  /** Conversations (claude.ai) or sessions (Claude Code) with activity in `year`. */
+  chats: number;
+  messagesHuman: number;
+  messagesAssistant: number;
+  wordsHuman: number;
+  wordsAssistant: number;
+  tokens: TokenCounts;
+
+  /** Seconds from each human message until Claude finished answering it. */
+  workSeconds: number;
+  /** Response durations, bucketed: key = whole seconds (<= 600) or `m<minutes>` beyond. */
+  responseHistogram: Record<string, number>;
+  maxResponseSeconds: number;
+
+  /** Human messages per day of `year`, index 0 = Jan 1 (local time). */
+  daily: number[];
+  /** Human messages by weekday (0 = Monday) and hour (0-23), local time. */
+  hourWeekday: number[][];
+  /** Human messages between 00:00 and 05:59 local time. */
+  nightMessages: number;
+
+  /** Tool calls by raw tool name. Categories are derived later. */
+  toolCalls: Record<string, number>;
+  files: number;
+  images: number;
+
+  longestChat: { messages: number; date: string | null };
+  /** ISO date (YYYY-MM-DD, local) of the first human message in `year`. */
+  firstActivity: string | null;
+}
+
+export type ToolCategory =
+  | 'dev'
+  | '3d'
+  | 'web'
+  | 'browser'
+  | 'docs'
+  | 'design'
+  | 'files'
+  | 'other';
+
+export type ArchetypeId =
+  | 'escultor'
+  | 'dev'
+  | 'investigador'
+  | 'navegante'
+  | 'escritor'
+  | 'disenador'
+  | 'buho'
+  | 'conversador';
+
+export interface Archetype {
+  id: ArchetypeId;
+  name: string;
+  description: string;
+}
+
+/** Display-ready numbers for the free card, the packaging and the PDF. */
+export interface WrappedStats {
+  year: number;
+  sources: Source[];
+  chats: number;
+  messages: number;
+  words: { human: number; assistant: number; total: number; ratio: number };
+  tokens: { total: number; isEstimate: boolean };
+  workHours: number;
+  activeDays: number;
+  streak: number;
+  bestDay: { date: string; messages: number } | null;
+  bestMonth: { month: number; messages: number } | null;
+  bestWeekday: { weekday: number; messages: number } | null;
+  peak: { weekday: number; hour: number } | null;
+  daily: number[];
+  hourWeekday: number[][];
+  tools: {
+    total: number;
+    distinct: number;
+    top: { category: ToolCategory; label: string; calls: number }[];
+    webSearches: number;
+  };
+  longestChat: { messages: number; date: string | null };
+  firstActivity: string | null;
+  typicalResponseSeconds: number | null;
+  maxResponseSeconds: number;
+  nightMessages: number;
+  files: number;
+  images: number;
+  archetype: Archetype;
+}

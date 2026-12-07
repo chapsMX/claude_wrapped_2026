@@ -1,0 +1,16 @@
+{
+  "name": "claude-wrapped",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "typecheck": "tsc -p packages/core --noEmit",
+    "test": "node --import tsx --test packages/core/test/*.test.ts",
+    "sample": "tsx scripts/sample.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}
