@@ -10,7 +10,7 @@
     "dev": "npm run dev -w @cwrapped/web",
     "build": "npm run build -w @cwrapped/web",
     "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/cli --noEmit && npm run typecheck -w @cwrapped/web",
-    "test": "node --import tsx --test packages/core/test/*.test.ts packages/cli/test/*.test.ts",
+    "test": "node --import tsx --test packages/core/test/*.test.ts packages/cli/test/*.test.ts apps/web/test/*.test.ts",
     "sample": "tsx scripts/sample.ts"
   },
   "devDependencies": {

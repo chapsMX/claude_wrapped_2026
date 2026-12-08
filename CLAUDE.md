@@ -10,7 +10,8 @@ Producto de Chaps (México): un Wrapped anual del uso de Claude. Son dos Wrapped
 - **UI y copy en español (México), informal.**
 - `packages/core` no tiene dependencias y corre en navegador y Node. Toda la lógica de stats vive ahí; las apps solo la consumen.
 - Los números que muestra cualquier tarjeta, empaque o PDF salen de `deriveStats()`. No calcular stats en la UI.
-- La marca y el diseño no imitan a Anthropic: nada de mascota de Claude Code. El logo de Claude solo va junto al título de la landing y a "CLAUDE WRAPPED // 2026" en el header (`apps/web/components/ClaudeMark.tsx`), y en los íconos del sitio (favicon, apple-touch e íconos de la app), decisión de Chaps; no se usa en la tarjeta para compartir, el empaque, la imagen OG ni el PDF. Siempre lleva "No afiliado a Anthropic".
+- La marca y el diseño no imitan a Anthropic: nada de mascota de Claude Code. El logo de Claude va junto al título de la landing y a "CLAUDE WRAPPED // 2026" en el header (`apps/web/components/ClaudeMark.tsx`), en los íconos del sitio (favicon, apple-touch e íconos de la app) y dentro del slot de la figura en el empaque y su PDF, decisión de Chaps. No se usa en la tarjeta para compartir ni en la imagen OG. Siempre lleva "No afiliado a Anthropic".
+- Tema visual activo: claro (café y naranja), en `apps/web/lib/theme.ts`. El oscuro (negro y lima) se conserva ahí como respaldo, sin selector visible (`NEXT_PUBLIC_THEME=oscuro` lo activa). Nada de negro ni lima en lo impreso, y nada menor a 12 px en el empaque ni el PDF.
 
 ## Comandos
 

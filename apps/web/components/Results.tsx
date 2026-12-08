@@ -329,7 +329,7 @@ export function Results(props: Props) {
               </button>
           </div>
           <div className="pack-viewer" ref={viewer}>
-            <Scaled width={PACK_SIZE.width} height={PACK_SIZE.height} className="shadow" pullUp={56}>
+            <Scaled width={PACK_SIZE.width} height={PACK_SIZE.height} className="shadow">
               {side === 'front' ? <PackFront stats={stats} handle={handle} /> : <PackBack stats={stats} handle={handle} />}
             </Scaled>
           </div>

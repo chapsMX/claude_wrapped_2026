@@ -6,6 +6,8 @@ import { GA_ID, GA_INIT_SCRIPT } from '@/lib/analytics';
 import { PageViews } from '@/components/PageViews';
 import { VercelAnalytics } from '@/components/VercelAnalytics';
 import { HASH_STASH_SCRIPT } from '@/lib/cliHash';
+import { ACTIVE_THEME, cssVars, T } from '@/lib/theme';
+import type { CSSProperties } from 'react';
 import './globals.css';
 
 const mono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500', '700'], variable: '--font-mono' });
@@ -45,15 +47,15 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0D0F12',
-  colorScheme: 'dark',
+  themeColor: T.page,
+  colorScheme: ACTIVE_THEME === 'claro' ? 'light' : 'dark',
   width: 'device-width',
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-MX" className={`${mono.variable} ${display.variable}`}>
+    <html lang="es-MX" className={`${mono.variable} ${display.variable}`} style={cssVars() as CSSProperties}>
       <body>
         {children}
         {/* Before anything else (GA included): move the CLI's #d= payload out of the URL. */}

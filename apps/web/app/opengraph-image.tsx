@@ -3,16 +3,17 @@ import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import { LEVELS } from '@/lib/format';
 import { BASE_URL, OG_ALT } from '@/lib/seo';
+import { T } from '@/lib/theme';
 
 export const alt = OG_ALT;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
-const BG = '#0D0F12';
-const DOT = '#262B33';
-const LIME = '#C6FF3D';
-const TEXT = '#E6EAF0';
-const MUTED = '#8A93A0';
+// Active theme (no Claude logo here, see CLAUDE.md).
+const BG = T.page;
+const ACCENT = T.accent;
+const TEXT = T.ink;
+const MUTED = T.dim;
 
 const WEEKS = 52;
 const CELL = 16;
@@ -56,15 +57,14 @@ export default async function Image() {
           flexDirection: 'column',
           padding: 64,
           background: BG,
-          backgroundImage: `radial-gradient(${DOT} 1.5px, transparent 1.5px)`,
-          backgroundSize: '24px 24px',
+          ...(T.dots ? { backgroundImage: `radial-gradient(${T.dots} 1.5px, transparent 1.5px)`, backgroundSize: '24px 24px' } : {}),
           fontFamily: 'Space Grotesk',
           color: TEXT,
         }}
       >
         <div style={{ display: 'flex', fontSize: 96, fontWeight: 700, letterSpacing: -2, lineHeight: 1 }}>
           <span>Claude Wrapped&nbsp;</span>
-          <span style={{ color: LIME }}>2026</span>
+          <span style={{ color: ACCENT }}>2026</span>
         </div>
         <div style={{ display: 'flex', marginTop: 20, fontSize: 38, fontWeight: 500, color: TEXT, opacity: 0.85 }}>
           Tu año con Claude, en una tarjeta
@@ -81,7 +81,7 @@ export default async function Image() {
         </div>
 
         <div style={{ display: 'flex', flex: 1 }} />
-        <div style={{ display: 'flex', height: 5, background: LIME, marginBottom: 22 }} />
+        <div style={{ display: 'flex', height: 5, background: ACCENT, marginBottom: 22 }} />
         <div
           style={{
             display: 'flex',

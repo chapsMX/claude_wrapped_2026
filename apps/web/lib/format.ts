@@ -2,6 +2,7 @@
  * Display formatting only. Every number comes from deriveStats(); nothing here
  * computes a stat, it only turns values into Spanish (Mexico) text.
  */
+import { T } from './theme';
 
 export const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 export const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -61,8 +62,8 @@ export function fmtTokens(total: number, isEstimate: boolean): string {
   return `${isEstimate ? '~' : ''}${fmtCompact(total)}`;
 }
 
-/** Contribution-graph level colors, shared by the card and the packaging. */
-export const LEVELS = ['#1B1F25', '#2F4A12', '#5C8A1A', '#94CC2A', '#C6FF3D'] as const;
+/** Contribution-graph level colors (active theme), shared by the card, the packaging and the site. */
+export const LEVELS = T.levels;
 export function dayLevel(v: number): string {
   return v === 0 ? LEVELS[0] : v <= 5 ? LEVELS[1] : v <= 15 ? LEVELS[2] : v <= 30 ? LEVELS[3] : LEVELS[4];
 }
