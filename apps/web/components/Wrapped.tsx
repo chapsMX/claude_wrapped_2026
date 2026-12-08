@@ -1,11 +1,12 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { decodeAggregate, deriveStats, payloadFromHash, type Aggregate } from '@cwrapped/core';
+import { decodeAggregate, deriveStats, payloadFromHash, type Aggregate, type Source } from '@cwrapped/core';
 import { processInputs, type Progress } from '@/lib/processFile';
 import { sortInputs, type ExportLink, type Picked } from '@/lib/inputs';
-import { addPart, clearParts, combine, loadParts } from '@/lib/store';
+import { clearWrapped, loadWrapped, saveWrapped } from '@/lib/store';
 import { SITE_HOST, YEAR } from '@/lib/site';
-import { Landing } from './Landing';
+import { SOURCES } from '@/lib/sources';
+import { Faq, Hero, SourcePanel, Tabs } from './Landing';
 import { Results } from './Results';
 
 type Phase = 'boot' | 'landing' | 'processing' | 'results';
@@ -59,41 +60,44 @@ function ExportLinks({ links, onClose }: { links: ExportLink[]; onClose: () => v
   );
 }
 
-function describe(ai: number, code: number): string {
-  const bits: string[] = [];
-  if (ai) bits.push(ai === 1 ? 'tu export de claude.ai' : `${ai} partes de tu export`);
-  if (code) bits.push(`${code} ${code === 1 ? 'sesión' : 'sesiones'} de Claude Code`);
-  return bits.join(' y ');
-}
-
-export function Wrapped() {
+/** One Wrapped: claude.ai or Claude Code. The two are never added together. */
+export function Wrapped({ source }: { source: Source }) {
+  const info = SOURCES[source];
   const [phase, setPhase] = useState<Phase>('boot');
-  const [parts, setParts] = useState<Aggregate[]>([]);
+  const [aggregate, setAggregate] = useState<Aggregate | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [what, setWhat] = useState('');
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [links, setLinks] = useState<ExportLink[]>([]);
   const [handle, setHandle] = useState('');
 
-  // Start: stored parts from earlier visits + stats from the CLI in the URL fragment.
+  // Start: this source's stored stats + stats from the CLI in the URL fragment.
   // Also reacts to a new #d= on an already-open tab.
   useEffect(() => {
     const ingest = async () => {
-      let current = loadParts();
+      let current = loadWrapped(source);
       const payload = payloadFromHash(window.location.hash);
       if (payload) {
-        // Drop the fragment right away so it isn't kept in history or shared by accident.
-        history.replaceState(null, '', window.location.pathname + window.location.search);
         try {
-          current = addPart(current, await decodeAggregate(payload));
+          const agg = await decodeAggregate(payload);
+          const from = agg.sources.length === 1 ? agg.sources[0] : undefined;
+          if (!from) throw new Error('Ese enlace mezcla claude.ai y Claude Code. Genera uno nuevo.');
+          if (from !== source) {
+            // A link for the other Wrapped: open it in its own tab, fragment included.
+            window.location.replace(`${SOURCES[from].path}#d=${payload}`);
+            return;
+          }
+          saveWrapped(agg);
+          current = agg;
           setError('');
         } catch (err) {
           setError(err instanceof Error ? err.message : 'El enlace no es válido.');
         }
+        // Drop the fragment so it isn't kept in history or shared by accident.
+        history.replaceState(null, '', window.location.pathname + window.location.search);
       }
-      setParts(current);
-      setPhase((p) => (p === 'processing' ? p : current.length ? 'results' : 'landing'));
+      setAggregate(current);
+      setPhase((p) => (p === 'processing' ? p : current ? 'results' : 'landing'));
     };
     void ingest();
     const onHash = () => {
@@ -101,53 +105,59 @@ export function Wrapped() {
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
-  }, []);
+  }, [source]);
 
-  const aggregate = useMemo(() => combine(parts), [parts]);
   const stats = useMemo(() => (aggregate ? deriveStats(aggregate) : null), [aggregate]);
 
   const onPick = useCallback(
     async (picked: Picked[]) => {
       setError('');
-      setNotice('');
       const sorted = await sortInputs(picked);
-      if (sorted.links.length) setLinks(sorted.links);
+      const files = source === 'claude-ai' ? sorted.claudeAi : sorted.claudeCode;
 
-      if (!sorted.claudeAi.length && !sorted.claudeCode.length) {
-        if (sorted.links.length) return;
+      if (!files.length) {
+        if (source === 'claude-ai' && sorted.links.length) {
+          setLinks(sorted.links);
+          return;
+        }
         setError(
-          sorted.otherExportZips.length
-            ? `Ese archivo (${sorted.otherExportZips[0]}) no trae tus chats. Del export de Claude, el que sirve es conversations-000.zip.`
-            : 'No encontramos nada que podamos leer. Sube conversations-000.zip, el JSON del correo o tu carpeta de Claude Code (.claude/projects).',
+          source === 'claude-ai'
+            ? sorted.claudeCode.length
+              ? 'Eso son sesiones de Claude Code. Tienen su propio Wrapped: cámbiate al tab Claude Code.'
+              : sorted.otherExportZips.length
+                ? `Ese archivo (${sorted.otherExportZips[0]}) no trae tus chats. Del export, el que sirve es conversations-000.zip.`
+                : 'No encontramos tu export. Sube conversations-000.zip (o conversations.json).'
+            : sorted.claudeAi.length || sorted.links.length
+              ? 'Ese es tu export de claude.ai. Tiene su propio Wrapped: cámbiate al tab claude.ai.'
+              : 'No encontramos sesiones de Claude Code. Elige tu carpeta .claude (o su carpeta projects).',
         );
         return;
       }
 
-      const back: Phase = parts.length ? 'results' : 'landing';
+      const back: Phase = aggregate ? 'results' : 'landing';
       setLinks([]);
-      setWhat(describe(sorted.claudeAi.length, sorted.claudeCode.length));
+      setWhat(source === 'claude-ai' ? 'tu export de claude.ai' : `${files.length} ${files.length === 1 ? 'sesión' : 'sesiones'} de Claude Code`);
       setProgress(null);
       setPhase('processing');
       window.scrollTo({ top: 0 });
       try {
-        const { parts: fresh, warnings } = await processInputs(sorted.claudeAi, sorted.claudeCode, setProgress);
-        setParts((p) => fresh.reduce((acc, agg) => addPart(acc, agg), p));
-        if (warnings.length) setNotice(warnings.join(' '));
+        const agg = await processInputs(source, files, setProgress);
+        saveWrapped(agg);
+        setAggregate(agg);
         setPhase('results');
       } catch (err) {
         setError(err instanceof Error ? err.message : 'No pudimos procesar tus archivos.');
         setPhase(back);
       }
     },
-    [parts.length],
+    [source, aggregate],
   );
 
   const reset = () => {
-    clearParts();
-    setParts([]);
+    clearWrapped(source);
+    setAggregate(null);
     setHandle('');
     setError('');
-    setNotice('');
     setPhase('landing');
   };
 
@@ -158,25 +168,28 @@ export function Wrapped() {
         <span>{SITE_HOST}</span>
       </header>
 
+      {phase !== 'results' && <Hero />}
+      <Tabs current={source} />
+
       {error && (
         <div className="error" role="alert">
           {error}
         </div>
       )}
-      {notice && <div className="notice">{notice}</div>}
       {links.length > 0 && phase !== 'processing' && <ExportLinks links={links} onClose={() => setLinks([])} />}
 
-      {phase === 'landing' && <Landing onPick={onPick} />}
+      {phase === 'landing' && <SourcePanel source={source} onPick={onPick} onError={setError} />}
       {phase === 'processing' && <ProgressView progress={progress} what={what} />}
       {phase === 'results' && stats && aggregate && (
-        <Results stats={stats} aggregate={aggregate} handle={handle} onHandle={setHandle} onPick={onPick} />
+        <Results stats={stats} aggregate={aggregate} handle={handle} onHandle={setHandle} />
       )}
+      {phase !== 'results' && <Faq />}
 
       <footer className="footer">
-        <span>Hecho en México · No afiliado a Anthropic · Tus chats nunca salen de tu compu.</span>
+        <span>Hecho en México · No afiliado a Anthropic · Tus datos nunca salen de tu compu.</span>
         {phase === 'results' && (
           <button className="linklike" onClick={reset}>
-            Borrar mis números de este navegador
+            Borrar mis números de {info.label} de este navegador
           </button>
         )}
       </footer>

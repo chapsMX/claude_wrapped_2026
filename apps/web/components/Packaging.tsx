@@ -6,6 +6,7 @@ import type { CSSProperties } from 'react';
 import type { WrappedStats } from '@cwrapped/core';
 import { days, fmtCompact, fmtHour, fmtHours, fmtInt, fmtKwh, fmtMonth, fmtSeconds, fmtShortDate, fmtTokens, fmtUsd, hourLevel, WEEKDAYS_SHORT } from '@/lib/format';
 import { EDITION_PLACEHOLDER, EDITION_SIZE, SITE_URL } from '@/lib/site';
+import { SOURCES } from '@/lib/sources';
 import { ContribGraph } from './ContribGraph';
 
 export const PACK_SIZE = { width: 590, height: 816 };
@@ -32,7 +33,7 @@ const corner = (pos: CSSProperties): CSSProperties => ({ position: 'absolute', w
 type Props = { stats: WrappedStats; handle: string };
 
 const userName = (handle: string) => handle || 'tú';
-const hasExport = (s: WrappedStats) => s.sources.includes('claude-ai');
+const hasExport = (s: WrappedStats) => s.source === 'claude-ai';
 
 export function PackFront({ stats, handle }: Props) {
   const facts = [
@@ -43,7 +44,7 @@ export function PackFront({ stats, handle }: Props) {
   ];
   return (
     <div style={{ ...sheet, backgroundImage: 'radial-gradient(#262B33 1px, transparent 1px)', backgroundSize: '12px 12px', padding: '74px 41px 41px 41px' }}>
-      <div style={{ fontWeight: 700, letterSpacing: 1, color: '#F4F5F7', borderBottom: '1px solid #262B33', paddingBottom: 6 }}>CLAUDE YEARLY USAGE // 01</div>
+      <div style={{ fontWeight: 700, letterSpacing: 1, color: '#F4F5F7', borderBottom: '1px solid #262B33', paddingBottom: 6 }}>{SOURCES[stats.source].packLine}</div>
 
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
         <h1 style={{ margin: 0, fontFamily: DISPLAY, fontWeight: 700, fontSize: 54, lineHeight: 0.95, letterSpacing: -2, color: '#F4F5F7', textAlign: 'center' }}>
@@ -113,7 +114,7 @@ export function PackFront({ stats, handle }: Props) {
         <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 18 }}>{stats.year}</span>
       </div>
       <p style={{ margin: 0, textAlign: 'center', color: '#8A93A0' }}>
-        {hasExport(stats) ? 'Hecho con tu export de Claude' : 'Hecho con tus datos de Claude Code'} · No afiliado a Anthropic
+        {hasExport(stats) ? 'Hecho con tu export de claude.ai' : 'Hecho con tus sesiones de Claude Code'} · No afiliado a Anthropic
       </p>
     </div>
   );
@@ -125,20 +126,21 @@ export function PackBack({ stats, handle }: Props) {
   const peak = stats.peak ? `pico: ${WEEKDAYS_SHORT[stats.peak.weekday]} ${fmtHour(stats.peak.hour)}` : 'pico: —';
   const humanPct = stats.words.total ? Math.round((stats.words.human / stats.words.total) * 100) : 50;
   const topMax = stats.tools.top[0]?.calls ?? 0;
+  const info = SOURCES[stats.source];
   const list = [
-    { k: 'chats', v: fmtInt(stats.chats) },
+    { k: info.chats, v: fmtInt(stats.chats) },
     { k: 'palabras', v: fmtCompact(stats.words.total) },
     { k: 'racha_max', v: days(stats.streak) },
     { k: 'día_récord', v: fmtShortDate(stats.bestDay?.date ?? null) },
-    { k: 'chat_más_largo', v: `${fmtInt(stats.longestChat.messages)} msgs` },
+    { k: info.longest, v: `${fmtInt(stats.longestChat.messages)} msgs` },
     { k: 'mes_top', v: fmtMonth(stats.bestMonth?.month) },
     { k: 'archivos', v: fmtInt(stats.files) },
     { k: 'herramientas_distintas', v: fmtInt(stats.tools.distinct) },
-    { k: 'primer_chat', v: fmtShortDate(stats.firstActivity) },
+    { k: info.first, v: fmtShortDate(stats.firstActivity) },
     { k: 'resp_típica', v: fmtSeconds(stats.typicalResponseSeconds) },
     { k: 'msgs_de_madrugada', v: fmtInt(stats.nightMessages) },
     { k: 'resp_más_larga', v: fmtSeconds(stats.maxResponseSeconds || null) },
-    { k: 'imágenes', v: fmtInt(stats.images) },
+    hasExport(stats) ? { k: 'imágenes', v: fmtInt(stats.images) } : { k: 'subagentes', v: fmtInt(stats.tools.subagents) },
     { k: 'búsquedas_web', v: fmtInt(stats.tools.webSearches) },
   ];
   const code = `${stats.year}-${String(stats.activeDays).padStart(3, '0')}-${String(EDITION_PLACEHOLDER).padStart(4, '0')}`;
@@ -230,7 +232,7 @@ export function PackBack({ stats, handle }: Props) {
         </div>
       </div>
       <p style={{ margin: 0, textAlign: 'center', lineHeight: 1.35, color: '#8A93A0' }}>
-        {hasExport(stats) ? 'Calculado de tu export de Claude en tu navegador' : 'Calculado en tu compu con npx cwrapped'}
+        {hasExport(stats) ? 'Calculado de tu export de claude.ai en tu navegador' : 'Calculado en tu compu con tus sesiones de Claude Code'}
         <br />
         No afiliado a Anthropic
       </p>

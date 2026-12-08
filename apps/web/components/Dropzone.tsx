@@ -1,32 +1,34 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { collectDrop, fromFileList, type Picked } from '@/lib/inputs';
 
-/**
- * One upload zone for everything: the claude.ai ZIP, the export email's JSON,
- * and the Claude Code folder (dragged in, or picked with the folder button).
- */
-export function Dropzone({ onPick, compact = false }: { onPick: (p: Picked[]) => void; compact?: boolean }) {
-  const files = useRef<HTMLInputElement>(null);
-  const folder = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
+type Props = {
+  onPick: (p: Picked[]) => void;
+  title: string;
+  hint: string;
+  /** File types for the file picker (claude.ai). */
+  accept?: string;
+  /** Replaces the file picker on click (Claude Code opens a folder picker). */
+  onBrowse?: () => void;
+  children?: ReactNode;
+};
 
-  useEffect(() => {
-    // Not in React's typings; supported by Chrome, Edge, Safari and Firefox.
-    folder.current?.setAttribute('webkitdirectory', '');
-  }, []);
+/** Drop target that also opens a picker on click. Dropped folders are walked. */
+export function Dropzone({ onPick, title, hint, accept, onBrowse, children }: Props) {
+  const files = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const browse = () => (onBrowse ? onBrowse() : files.current?.click());
 
   return (
     <div
       role="button"
       tabIndex={0}
       className={`drop${over ? ' over' : ''}`}
-      style={compact ? { minHeight: 120 } : undefined}
-      onClick={() => files.current?.click()}
+      onClick={browse}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          files.current?.click();
+          browse();
         }
       }}
       onDragOver={(e) => {
@@ -40,39 +42,21 @@ export function Dropzone({ onPick, compact = false }: { onPick: (p: Picked[]) =>
         void collectDrop(e.dataTransfer).then((p) => p.length && onPick(p));
       }}
     >
-      <input
-        ref={files}
-        type="file"
-        multiple
-        accept=".zip,.dms,.json,.jsonl,application/zip,application/json"
-        onChange={(e) => {
-          if (e.target.files?.length) onPick(fromFileList(e.target.files));
-          e.target.value = '';
-        }}
-      />
-      <input
-        ref={folder}
-        type="file"
-        onChange={(e) => {
-          if (e.target.files?.length) onPick(fromFileList(e.target.files));
-          e.target.value = '';
-        }}
-      />
-      <strong>Suelta aquí tu conversations-000.zip</strong>
-      <span className="label">
-        también el JSON del correo o tu carpeta de Claude Code · se procesa en tu navegador
-      </span>
-      <button
-        type="button"
-        className="btn ghost small"
-        style={{ marginTop: 8 }}
-        onClick={(e) => {
-          e.stopPropagation();
-          folder.current?.click();
-        }}
-      >
-        Elegir carpeta de Claude Code
-      </button>
+      {!onBrowse && (
+        <input
+          ref={files}
+          type="file"
+          multiple
+          accept={accept}
+          onChange={(e) => {
+            if (e.target.files?.length) onPick(fromFileList(e.target.files));
+            e.target.value = '';
+          }}
+        />
+      )}
+      <strong>{title}</strong>
+      <span className="label">{hint}</span>
+      {children}
     </div>
   );
 }

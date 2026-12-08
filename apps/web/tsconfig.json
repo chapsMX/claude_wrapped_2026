@@ -5,6 +5,7 @@
       "ES2022",
       "DOM",
       "DOM.Iterable",
+      "DOM.AsyncIterable",
       "WebWorker"
     ],
     "module": "ESNext",

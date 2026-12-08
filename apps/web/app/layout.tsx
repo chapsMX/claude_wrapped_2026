@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'es_MX',
     siteName: SITE_NAME,
-    url: '/',
+    url: '/claude-ai',
     title: HOME_TITLE,
     description: LONG_DESCRIPTION,
   },
@@ -28,7 +28,6 @@ export const metadata: Metadata = {
     description: LONG_DESCRIPTION,
     // TODO: creator: '@…' cuando Chaps pase su @ de X.
   },
-  alternates: { canonical: '/' },
   robots: { index: true, follow: true },
   formatDetection: { telephone: false },
   icons: {

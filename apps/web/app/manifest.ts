@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: SITE_NAME,
     short_name: 'Wrapped 2026',
     description: DESCRIPTION,
-    start_url: '/',
+    start_url: '/claude-ai',
     display: 'standalone',
     background_color: '#0D0F12',
     theme_color: '#0D0F12',

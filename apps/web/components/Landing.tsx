@@ -1,206 +1,197 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import Link from 'next/link';
+import type { Source } from '@cwrapped/core';
 import { Dropzone } from './Dropzone';
-import type { Picked } from '@/lib/inputs';
+import { canPickDirectory, fromFileList, pickClaudeFolder, type Picked } from '@/lib/inputs';
+import { SOURCE_ORDER, SOURCES } from '@/lib/sources';
 import { ClaudeMark } from './ClaudeMark';
 
-export function CliCommand() {
-  const [copied, setCopied] = useState(false);
+export function Hero() {
   return (
-    <div className="cmd">
-      <span>npx cwrapped</span>
-      <button
-        className="btn ghost small"
-        onClick={() => {
-          void navigator.clipboard?.writeText('npx cwrapped').then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          });
-        }}
+    <section className="hero">
+      <h1>
+        <ClaudeMark className="title-mark" />
+        <span>
+          Claude Wrapped <em>2026</em>
+        </span>
+      </h1>
+      <div className="lime-rule" aria-hidden />
+      <p>
+        Tu 2026 con Claude, en una tarjeta. Elige tu Wrapped de claude.ai (tus conversaciones) o de Claude Code (tus
+        sesiones programando). Todo se procesa en tu dispositivo y no guardamos tus datos.
+      </p>
+    </section>
+  );
+}
+
+export function Tabs({ current }: { current: Source }) {
+  return (
+    <nav className="tabs" aria-label="Elige tu Wrapped">
+      {SOURCE_ORDER.map((s) => (
+        <Link key={s} href={SOURCES[s].path} aria-current={s === current ? 'page' : undefined} className="tab">
+          {SOURCES[s].label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+function ClaudeAiPanel({ onPick }: { onPick: (p: Picked[]) => void }) {
+  return (
+    <section className="panel source-panel">
+      <span className="label">// claude.ai</span>
+      <h2 className="h2">Tus conversaciones del año en claude.ai</h2>
+      <ol className="steps">
+        <li>
+          En claude.ai ve a <b>Settings → Privacy → Export data</b>.
+        </li>
+        <li>
+          Te llega un correo con varios archivos. Descarga <b>conversations-000.zip</b> (los demás no hacen falta).
+        </li>
+        <li>Suéltalo aquí.</li>
+      </ol>
+      <Dropzone
+        onPick={onPick}
+        title="Suelta aquí tu conversations-000.zip"
+        hint=".zip o conversations.json · da clic para elegirlo"
+        accept=".zip,.dms,.json,application/zip,application/json"
+      />
+      <p className="privacy-note">Tus chats se leen en tu navegador y nunca se suben.</p>
+    </section>
+  );
+}
+
+function ClaudeCodePanel({ onPick, onError }: { onPick: (p: Picked[]) => void; onError: (m: string) => void }) {
+  const fallback = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // Not in React's typings; the fallback for Safari and Firefox.
+    fallback.current?.setAttribute('webkitdirectory', '');
+  }, []);
+
+  const browse = async () => {
+    if (!canPickDirectory()) {
+      fallback.current?.click();
+      return;
+    }
+    try {
+      const picked = await pickClaudeFolder();
+      if (picked) onPick(picked);
+    } catch {
+      onError('No pudimos abrir esa carpeta. Intenta de nuevo o arrástrala aquí.');
+    }
+  };
+
+  return (
+    <section className="panel source-panel">
+      <span className="label">// Claude Code</span>
+      <h2 className="h2">Tus sesiones del año programando con Claude Code</h2>
+      <Dropzone
+        onPick={onPick}
+        onBrowse={() => void browse()}
+        title="Elige tu carpeta .claude"
+        hint="o arrástrala aquí · solo leemos los .jsonl de projects/"
       >
-        {copied ? 'copiado' : 'copiar'}
-      </button>
-    </div>
-  );
-}
-
-export function ClaudeAiSteps() {
-  return (
-    <ol className="steps">
-      <li>
-        Entra a <b>claude.ai</b> en el navegador, da clic en tus iniciales (abajo a la izquierda) y abre <b>Settings</b>.
-      </li>
-      <li>
-        Ve a <b>Privacy</b> y da clic en <b>Export data</b>.
-      </li>
-      <li>
-        En unos minutos te llega un correo de Claude con un archivo <b>.json</b> (un índice de enlaces). Suéltalo aquí:
-        te damos el botón directo para bajar <b>conversations-000.zip</b>. Los enlaces vencen en 24 horas.
-      </li>
-      <li>
-        Suelta <b>conversations-000.zip</b> tal cual, sin descomprimir. Si se descargó como <b>.dms</b>, también
-        funciona. Los demás archivos del export no hacen falta.
-      </li>
-    </ol>
-  );
-}
-
-export function ClaudeCodeSteps() {
-  return (
-    <ol className="steps">
-      <li>
-        Tus sesiones de Claude Code viven solo en tu compu, en la carpeta <b>.claude/projects</b> de tu usuario. No vienen
-        en el export de claude.ai.
-      </li>
-      <li>
-        Da clic en <b>Elegir carpeta de Claude Code</b> y abre tu carpeta de usuario → <b>.claude</b> → <b>projects</b>.
-        En Mac, si no ves <b>.claude</b>, presiona <b>Cmd + Shift + .</b> para mostrar carpetas ocultas. En Windows está en{' '}
-        <b>C:\Users\tu_usuario\.claude\projects</b>.
-      </li>
-      <li>También puedes arrastrar la carpeta junto con tu ZIP: se suman solas.</li>
-    </ol>
-  );
-}
-
-/** "How do I download my data" modal, opened from the claude.ai option and the FAQ. */
-export function useExportHelp() {
-  const ref = useRef<HTMLDialogElement>(null);
-  const open = () => ref.current?.showModal();
-  const close = () => ref.current?.close();
-  const dialog = (
-    <dialog
-      ref={ref}
-      className="modal"
-      aria-labelledby="export-help-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) close();
-      }}
-    >
-      <div className="modal-body">
-        <button className="modal-close" onClick={close} aria-label="Cerrar">
-          ×
+        <button
+          type="button"
+          className="btn"
+          style={{ marginTop: 8 }}
+          onClick={(e) => {
+            e.stopPropagation();
+            void browse();
+          }}
+        >
+          Elegir mi carpeta .claude
         </button>
-        <h2 id="export-help-title">¿Cómo consigo mis datos de Claude?</h2>
-        <p className="modal-sub">Tus archivos se leen en este dispositivo y nunca se suben.</p>
-        <h3>claude.ai (en el navegador)</h3>
-        <ClaudeAiSteps />
-        <h3>Claude Code (terminal)</h3>
-        <ClaudeCodeSteps />
-        <div className="modal-note">
-          Solo leemos <b>conversations-000.zip</b> y los archivos <b>.jsonl</b> de tus sesiones de Claude Code, y de ahí solo
-          contamos: chats, mensajes, palabras, horarios, tokens y herramientas. El texto de tus chats no se guarda ni se
-          manda a ningún lado. ¿Usas la app de escritorio o el celular? El export se pide desde claude.ai en el
-          navegador.
+      </Dropzone>
+      <input
+        ref={fallback}
+        type="file"
+        hidden
+        onChange={(e) => {
+          if (e.target.files?.length) onPick(fromFileList(e.target.files));
+          e.target.value = '';
+        }}
+      />
+      <p className="tip">
+        En Mac, <code>.claude</code> es una carpeta oculta: en el selector presiona <b>Cmd + Shift + .</b> para verla. Está
+        en tu carpeta de usuario. En Windows: <code>C:\Users\tu_usuario\.claude</code>.
+      </p>
+      <div className="cli-block">
+        <span className="label">// con terminal</span>
+        <div className="cmd soon">
+          <span>npx cwrapped</span>
+          <span className="tag">próximamente</span>
         </div>
+        <p className="label" style={{ margin: 0 }}>
+          Contará todo en tu compu y abrirá esta página con tus números.
+        </p>
       </div>
-    </dialog>
+      <p className="privacy-note">Tu código y tus prompts no salen de tu compu.</p>
+    </section>
   );
-  return { open, dialog };
 }
 
-const FAQ: { q: string; a: (openHelp: () => void) => React.ReactNode }[] = [
+export function SourcePanel({ source, onPick, onError }: { source: Source; onPick: (p: Picked[]) => void; onError: (m: string) => void }) {
+  return source === 'claude-ai' ? <ClaudeAiPanel onPick={onPick} /> : <ClaudeCodePanel onPick={onPick} onError={onError} />;
+}
+
+const FAQ: { q: string; a: React.ReactNode }[] = [
   {
     q: '¿Qué información voy a poder ver?',
-    a: () => (
+    a: (
       <>
-        Las horas que Claude trabajó por ti, tu racha más larga, tus días activos, tu mejor mes, las líneas de código que
-        escribió, lo que habría costado tu año en la API, la energía estimada, tus chats, palabras y tokens, tus
-        horarios, las herramientas que más usaste y tu arquetipo. Gasto, energía y tokens de claude.ai son estimados. La
-        tarjeta gratis trae lo principal; el empaque de la figura trae todo.
+        Las horas que Claude trabajó por ti, tus días activos, las líneas de código que escribió, lo que habría costado tu
+        año en la API, la energía estimada, tus chats o sesiones, palabras y tokens, tus horarios, las herramientas que
+        más usaste y tu arquetipo. La tarjeta gratis trae lo principal; el empaque de la figura trae todo.
+      </>
+    ),
+  },
+  {
+    q: '¿Por qué hay dos Wrappeds?',
+    a: (
+      <>
+        Porque son dos servicios distintos: claude.ai guarda tus conversaciones y Claude Code tus sesiones programando, en
+        tu compu. Cada uno tiene su tarjeta, sus arquetipos y su propia edición limitada de 750 figuras.
       </>
     ),
   },
   {
     q: '¿Es seguro usar Claude Wrapped?',
-    a: () => (
+    a: (
       <>
-        Sí. El archivo se procesa en tu navegador y solo se cuentan números: no lo subimos y no guardamos nada. Puedes
-        comprobarlo en las herramientas de desarrollador (pestaña Network) mientras procesas tu ZIP. Si compras la
-        figura, solo se mandan las estadísticas ya contadas para imprimir tu empaque, nunca el texto de tus chats.
+        Sí. Tus archivos se procesan en tu navegador y solo se cuentan números: no los subimos y no guardamos nada. Puedes
+        comprobarlo en las herramientas de desarrollador (pestaña Network) mientras procesas. Si compras la figura, solo
+        se mandan las estadísticas ya contadas para imprimir tu empaque, nunca el texto de tus chats ni tu código.
       </>
     ),
   },
   {
     q: '¿Este es un proyecto oficial de Anthropic?',
-    a: () => <>No. Claude Wrapped es un proyecto independiente hecho en México y no está afiliado a Anthropic.</>,
+    a: <>No. Claude Wrapped es un proyecto independiente hecho en México y no está afiliado a Anthropic.</>,
   },
   {
     q: '¿Cómo exporto mi data?',
-    a: (openHelp) => (
+    a: (
       <>
-        Desde claude.ai: Settings → Privacy → Export data. Te llega un correo con un JSON; suéltalo aquí y te damos el
-        enlace a tu ZIP. Si usas Claude Code, suelta también tu carpeta <code>.claude/projects</code>: todo se suma en
-        un solo Wrapped.{' '}
-        <button className="linkbtn" onClick={openHelp}>
-          Ver los pasos completos
-        </button>
-        .
+        claude.ai: Settings → Privacy → Export data, y del correo baja <code>conversations-000.zip</code>. ¿Usas la app de
+        escritorio o el celular? El export se pide desde claude.ai en el navegador. Claude Code: no hay que exportar nada;
+        tus sesiones ya están en la carpeta <code>.claude</code> de tu usuario.
       </>
     ),
   },
 ];
 
-export function Landing({ onPick }: { onPick: (p: Picked[]) => void }) {
-  const help = useExportHelp();
+export function Faq() {
   return (
-    <>
-      <section className="hero">
-        <h1>
-          <ClaudeMark className="title-mark" />
-          <span>
-            Claude Wrapped <em>2026</em>
-          </span>
-        </h1>
-        <div className="lime-rule" aria-hidden />
-        <p>
-          Claude Wrapped es el resumen anual personalizado de tu trabajo y conversaciones con Claude. De forma gráfica
-          podrás ver tus horas de trabajo, tu racha, mes, tokens, etc. Tomamos la información de claude.ai y Claude Code.
-          La data nunca sale de tu navegador y nosotros no guardamos información.
-        </p>
-      </section>
-
-      <section className="how">
-        <h2 className="h2">¿Cómo obtener mi Wrapped?</h2>
-        <p className="lead">
-          Tenemos dos opciones: descargando el historial de conversaciones desde tu cuenta de claude.ai (es seguro: la
-          información es solo de lectura y no se sube a nuestros servidores) o bien desde una terminal, para usuarios
-          experimentados.
-        </p>
-        <div className="paths">
-          <div className="panel">
-            <span className="label">// opción 1 · en tu navegador</span>
-            <h3 className="h2">claude.ai + Claude Code</h3>
-            <Dropzone onPick={onPick} />
-            <button className="linkbtn help-link" onClick={help.open}>
-              ¿Cómo consigo mis datos de claude.ai y Claude Code?
-            </button>
-          </div>
-          <div className="panel">
-            <span className="label">// opción 2 · usuarios experimentados</span>
-            <h3 className="h2">Claude Code</h3>
-            <ol className="steps">
-              <li>Abre tu terminal y corre:</li>
-            </ol>
-            <CliCommand />
-            <ol className="steps" start={2}>
-              <li>Lee tus logs locales, cuenta todo en tu compu y abre esta página con tus números.</li>
-              <li>¿También usas claude.ai? Después podrás sumar tu ZIP.</li>
-            </ol>
-          </div>
-        </div>
-      </section>
-
-      <section className="faq">
-        <h2 className="h2">Preguntas frecuentes</h2>
-        {FAQ.map((item) => (
-          <details key={item.q}>
-            <summary>{item.q}</summary>
-            <p>{item.a(help.open)}</p>
-          </details>
-        ))}
-      </section>
-
-      {help.dialog}
-    </>
+    <section className="faq">
+      <h2 className="h2">Preguntas frecuentes</h2>
+      {FAQ.map((item) => (
+        <details key={item.q}>
+          <summary>{item.q}</summary>
+          <p>{item.a}</p>
+        </details>
+      ))}
+    </section>
   );
 }

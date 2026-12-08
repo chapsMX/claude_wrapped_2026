@@ -1,11 +1,12 @@
 /**
  * Run the stats engine on local files and print the result.
  *   npm run sample -- --zip path/to/conversations.json [--cc path/to/dir-or-file.jsonl] [--tz America/Mexico_City]
+ * claude.ai and Claude Code are separate Wrappeds: each one prints on its own.
  * Reads only counts; prints no message text.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { createClaudeCodeParser, deriveStats, mergeAggregates, parseClaudeAiExport, type Aggregate } from '../packages/core/src/index.ts';
+import { createClaudeCodeParser, deriveStats, parseClaudeAiExport, type Aggregate } from '../packages/core/src/index.ts';
 
 const args = process.argv.slice(2);
 const arg = (name: string) => {
@@ -33,8 +34,8 @@ if (cc) {
 }
 if (!parts.length) throw new Error('Pasa --zip y/o --cc');
 
-const agg = parts.reduce((a, b) => mergeAggregates(a, b));
-const stats = deriveStats(agg);
-const { daily, hourWeekday, ...rest } = stats;
-console.log(JSON.stringify(rest, null, 2));
-console.log('daily sum', daily.reduce((a, b) => a + b, 0), '· tool names', Object.keys(agg.toolCalls).length);
+for (const agg of parts) {
+  const { daily, hourWeekday, ...rest } = deriveStats(agg);
+  console.log(JSON.stringify(rest, null, 2));
+  console.log('daily sum', daily.reduce((a, b) => a + b, 0), '· tool names', Object.keys(agg.toolCalls).length);
+}

@@ -6,9 +6,7 @@ import { cleanHandle, EDITION_SIZE, HANDLE_MAX } from '@/lib/site';
 import { CARD_SIZE, StoryCard, XCard, type CardFormat } from './ShareCard';
 import { PackBack, PackFront, PACK_SIZE } from './Packaging';
 import { Scaled } from './Scaled';
-import { Dropzone } from './Dropzone';
-import { ClaudeAiSteps, ClaudeCodeSteps } from './Landing';
-import type { Picked } from '@/lib/inputs';
+import { SOURCES } from '@/lib/sources';
 
 export type OnOrder = (aggregate: Aggregate, handle: string) => void;
 
@@ -20,7 +18,6 @@ type Props = {
   aggregate: Aggregate;
   handle: string;
   onHandle: (h: string) => void;
-  onPick: (p: Picked[]) => void;
 };
 
 function CardSection({ stats, handle }: { stats: WrappedStats; handle: string }) {
@@ -41,7 +38,7 @@ function CardSection({ stats, handle }: { stats: WrappedStats; handle: string })
     setNote('');
     try {
       if (kind === 'download') {
-        await downloadPng(node, size.width, size.height, `claude-wrapped-2026-${format === 'story' ? 'historia' : 'x'}.png`);
+        await downloadPng(node, size.width, size.height, `claude-wrapped-2026-${stats.source}-${format === 'story' ? 'historia' : 'x'}.png`);
       } else {
         await copyPng(node, size.width, size.height);
         setNote('Imagen copiada. Pégala en tu post.');
@@ -91,19 +88,14 @@ function CardSection({ stats, handle }: { stats: WrappedStats; handle: string })
   );
 }
 
-export function Results({ stats, aggregate, handle, onHandle, onPick }: Props) {
-  const hasAi = stats.sources.includes('claude-ai');
-  const hasCode = stats.sources.includes('claude-code');
+export function Results({ stats, aggregate, handle, onHandle }: Props) {
+  const info = SOURCES[stats.source];
 
   return (
     <div className="results">
       <section>
-        <div className="sources">
-          <span>fuentes:</span>
-          <span className={`chip${hasAi ? ' on' : ''}`}>claude.ai</span>
-          <span className={`chip${hasCode ? ' on' : ''}`}>Claude Code</span>
-        </div>
-        <h2 className="h2" style={{ marginTop: 16 }}>
+        <span className="label">// tu Wrapped de {info.label}</span>
+        <h2 className="h2" style={{ marginTop: 6 }}>
           Tu handle
         </h2>
         <label className="handle">
@@ -127,7 +119,7 @@ export function Results({ stats, aggregate, handle, onHandle, onPick }: Props) {
       <CardSection stats={stats} handle={handle} />
 
       <section>
-        <span className="label">// edición física</span>
+        <span className="label">// edición física · {info.label}</span>
         <h2 className="h2">Tu figura, con todas tus stats</h2>
         <div className="pack-row">
           <figure>
@@ -145,36 +137,14 @@ export function Results({ stats, aggregate, handle, onHandle, onPick }: Props) {
         </div>
         <div className="order" style={{ marginTop: 20 }}>
           <div>
-            <h3>Figura impresa en 3D + empaque con tus stats</h3>
-            <p>Solo envíos a México. Tu número de edición se asigna al pagar.</p>
+            <h3>Figura impresa en 3D + empaque con tus stats de {info.label}</h3>
+            <p>Solo envíos a México. Tiraje de {EDITION_SIZE} piezas de {info.label}; tu número se asigna al pagar.</p>
           </div>
           <button className="btn cta" onClick={() => onOrder(aggregate, handle)}>
             Ordena tu figura · Edición limitada de {EDITION_SIZE}
           </button>
         </div>
       </section>
-
-      {!(hasAi && hasCode) && (
-        <section className="panel">
-          <span className="label">// suma la otra fuente</span>
-          {hasAi ? (
-            <>
-              <h2 className="h2">¿También programas con Claude Code?</h2>
-              <p className="label" style={{ marginTop: 0 }}>
-                Tu export de claude.ai no incluye las sesiones de la terminal: viven solo en tu compu. Suelta tu carpeta y se
-                suman a lo que ya ves.
-              </p>
-              <ClaudeCodeSteps />
-            </>
-          ) : (
-            <>
-              <h2 className="h2">¿También usas claude.ai?</h2>
-              <ClaudeAiSteps />
-            </>
-          )}
-          <Dropzone onPick={onPick} compact />
-        </section>
-      )}
     </div>
   );
 }

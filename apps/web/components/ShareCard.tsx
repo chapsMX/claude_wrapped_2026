@@ -2,6 +2,7 @@ import { forwardRef, type CSSProperties } from 'react';
 import type { WrappedStats } from '@cwrapped/core';
 import { fmtCompact, fmtHours, fmtInt, fmtSeconds, fmtShortDate, MONTHS_SHORT } from '@/lib/format';
 import { SITE_HOST } from '@/lib/site';
+import { SOURCES } from '@/lib/sources';
 import { ContribGraph } from './ContribGraph';
 
 export type CardFormat = 'story' | 'x';
@@ -58,6 +59,15 @@ function MonthAxis({ size, width }: { size: number; width: number }) {
   );
 }
 
+/** Which Wrapped this is: claude.ai or Claude Code. */
+function SourceTag({ stats, scale }: { stats: WrappedStats; scale: number }) {
+  return (
+    <span style={{ border: `${Math.max(1, scale)}px solid ${C.lime}`, color: C.lime, fontWeight: 700, fontSize: 14 * scale, lineHeight: 1, padding: `${5 * scale}px ${10 * scale}px`, borderRadius: 6 * scale, whiteSpace: 'nowrap' }}>
+      {SOURCES[stats.source].label}
+    </span>
+  );
+}
+
 /** Archetype block that sits right above the site bar. */
 function Archetype({ stats, scale }: { stats: WrappedStats; scale: number }) {
   return (
@@ -78,8 +88,11 @@ export const StoryCard = forwardRef<HTMLDivElement, Props>(function StoryCard({ 
         <span style={{ fontSize: 40, fontWeight: 700 }}>{handle ? `@${handle}` : 'claude wrapped'}</span>
         <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 56, color: C.lime }}>{stats.year}</span>
       </div>
-      <div style={{ fontSize: 26, color: C.muted, marginTop: 18 }}>
-        <span style={{ color: C.lime }}>$</span> wrapped --year {stats.year}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 26, color: C.muted, marginTop: 18 }}>
+        <span>
+          <span style={{ color: C.lime }}>$</span> wrapped --year {stats.year}
+        </span>
+        <SourceTag stats={stats} scale={1.8} />
       </div>
 
       <div style={{ flex: '1 1 auto' }} />
@@ -132,7 +145,10 @@ export const XCard = forwardRef<HTMLDivElement, Props>(function XCard({ stats, h
     <div ref={ref} style={root(1200, 675, '36px 48px 32px', 14)}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderBottom: `1px solid ${C.line}`, paddingBottom: 10 }}>
         <span style={{ fontSize: 22, fontWeight: 700 }}>{handle ? `@${handle}` : 'claude wrapped'}</span>
-        <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 30, color: C.lime }}>{stats.year}</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <SourceTag stats={stats} scale={1} />
+          <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 30, color: C.lime }}>{stats.year}</span>
+        </span>
       </div>
 
       <div style={{ flex: '1 1 auto', display: 'grid', gridTemplateColumns: `${left}px ${right}px`, gap: 40, alignItems: 'center' }}>

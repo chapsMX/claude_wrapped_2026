@@ -103,3 +103,52 @@ async function walk(entry: FileSystemEntry): Promise<Picked[]> {
 export function fromFileList(list: FileList): Picked[] {
   return [...list].map((file) => ({ file, path: file.webkitRelativePath || file.name }));
 }
+
+// ---------- Claude Code: pick the .claude folder ----------
+
+type DirectoryPicker = (opts?: { id?: string; mode?: 'read' }) => Promise<FileSystemDirectoryHandle>;
+const SKIP_DIR = /^(node_modules|\.git|shell-snapshots|statsig|ide|todos|plugins|cache)$/;
+
+/** Chrome and Edge: the File System Access API reads the folder in place. */
+export function canPickDirectory(): boolean {
+  return typeof window !== 'undefined' && 'showDirectoryPicker' in window;
+}
+
+async function child(dir: FileSystemDirectoryHandle, name: string): Promise<FileSystemDirectoryHandle | null> {
+  try {
+    return await dir.getDirectoryHandle(name);
+  } catch {
+    return null;
+  }
+}
+
+async function jsonlUnder(dir: FileSystemDirectoryHandle, prefix: string, depth: number, out: Picked[]): Promise<void> {
+  for await (const entry of dir.values()) {
+    if (entry.kind === 'file') {
+      if (entry.name.endsWith('.jsonl')) out.push({ file: await (entry as FileSystemFileHandle).getFile(), path: `${prefix}${entry.name}` });
+    } else if (depth > 0 && !SKIP_DIR.test(entry.name)) {
+      await jsonlUnder(entry as FileSystemDirectoryHandle, `${prefix}${entry.name}/`, depth - 1, out);
+    }
+  }
+}
+
+/**
+ * Opens the system folder picker and returns the session logs (.jsonl under
+ * projects/). Accepts the .claude folder, its projects folder, or the user's
+ * home folder. Returns null if the person cancels.
+ */
+export async function pickClaudeFolder(): Promise<Picked[] | null> {
+  const picker = (window as unknown as { showDirectoryPicker: DirectoryPicker }).showDirectoryPicker;
+  let dir: FileSystemDirectoryHandle;
+  try {
+    dir = await picker({ id: 'cwrapped-claude', mode: 'read' });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return null;
+    throw err;
+  }
+  const claude = dir.name === '.claude' ? dir : await child(dir, '.claude');
+  const projects = dir.name === 'projects' ? dir : await child(claude ?? dir, 'projects');
+  const out: Picked[] = [];
+  await jsonlUnder(projects ?? dir, 'projects/', 4, out);
+  return out;
+}

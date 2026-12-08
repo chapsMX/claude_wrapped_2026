@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { SITE_URL } from './site';
 
 /** Base URL for metadata, OG images, sitemap. Set NEXT_PUBLIC_SITE_URL per environment. */
@@ -25,3 +26,36 @@ export const KEYWORDS = [
   'resumen de ia 2026',
   'wrapped 2026',
 ];
+
+export const CODE_TITLE = 'Claude Code';
+export const CODE_DESCRIPTION =
+  'Tu Wrapped de Claude Code: horas de trabajo, líneas de código, sesiones, tokens reales y tu arquetipo. Procesado en tu navegador; tu código no sale de tu compu.';
+
+/**
+ * Per-page metadata. A page's `openGraph`/`twitter` replace the layout's, so the
+ * shared fields and the image (app/opengraph-image, app/twitter-image) are set here.
+ */
+export function pageMetadata(path: string, title: string | null, description: string): Metadata {
+  const full = title ? `${title} · ${SITE_NAME}` : HOME_TITLE;
+  return {
+    ...(title ? { title } : {}),
+    description,
+    alternates: { canonical: path },
+    openGraph: {
+      type: 'website',
+      locale: 'es_MX',
+      siteName: SITE_NAME,
+      url: path,
+      title: full,
+      description,
+      images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: OG_ALT, type: 'image/png' }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: full,
+      description,
+      images: [{ url: '/twitter-image', width: 1200, height: 630, alt: OG_ALT, type: 'image/png' }],
+      // TODO: creator: '@…' cuando Chaps pase su @ de X.
+    },
+  };
+}

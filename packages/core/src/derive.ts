@@ -1,6 +1,6 @@
-import type { Aggregate, WrappedStats } from './types.ts';
+import type { Aggregate, Source, WrappedStats } from './types.ts';
 import { isoFromDayOfYear } from './time.ts';
-import { CATEGORY_LABELS, categoryTotals, webSearchCount } from './tools.ts';
+import { CATEGORY_LABELS, categoryTotals, subagentCount, webSearchCount } from './tools.ts';
 import { pickArchetype } from './archetypes.ts';
 import { apiCostUsd, energyKwh } from './cost.ts';
 
@@ -44,7 +44,17 @@ function argmax(values: number[]): { index: number; value: number } | null {
   return index < 0 ? null : { index, value };
 }
 
+/** The single source of an aggregate. claude.ai and Claude Code are never mixed. */
+export function sourceOf(agg: Aggregate): Source {
+  const [source, ...rest] = agg.sources;
+  if (!source || rest.length) {
+    throw new Error('Un Wrapped es de una sola fuente: claude.ai o Claude Code, no las dos.');
+  }
+  return source;
+}
+
 export function deriveStats(agg: Aggregate): WrappedStats {
+  const source = sourceOf(agg);
   const t = agg.tokens;
   const realTokens = t.input + t.output + t.cacheWrite;
   const totals = categoryTotals(agg.toolCalls);
@@ -73,7 +83,7 @@ export function deriveStats(agg: Aggregate): WrappedStats {
 
   return {
     year: agg.year,
-    sources: agg.sources,
+    source,
     chats: agg.chats,
     messages: agg.messagesHuman + agg.messagesAssistant,
     words: {
@@ -105,6 +115,7 @@ export function deriveStats(agg: Aggregate): WrappedStats {
         .slice(0, 5)
         .map(([category, calls]) => ({ category, label: CATEGORY_LABELS[category], calls })),
       webSearches: webSearchCount(agg.toolCalls),
+      subagents: subagentCount(agg.toolCalls),
     },
     longestChat: agg.longestChat,
     firstActivity: agg.firstActivity,
@@ -113,6 +124,6 @@ export function deriveStats(agg: Aggregate): WrappedStats {
     nightMessages: agg.nightMessages,
     files: agg.files,
     images: agg.images,
-    archetype: pickArchetype(agg),
+    archetype: pickArchetype(agg, source),
   };
 }

@@ -44,3 +44,7 @@ export function webSearchCount(toolCalls: Record<string, number>): number {
   for (const [name, calls] of Object.entries(toolCalls)) if (/web_?search|google_search/i.test(name)) n += calls;
   return n;
 }
+
+export function subagentCount(toolCalls: Record<string, number>): number {
+  return (toolCalls.Task ?? 0) + (toolCalls.Agent ?? 0);
+}

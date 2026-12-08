@@ -1,11 +1,12 @@
 /**
  * Data model for Claude Wrapped.
  *
- * Every parser (claude.ai export ZIP, Claude Code logs via the CLI) produces an
- * `Aggregate`: plain, summable counters only. Two aggregates can be merged with
- * `mergeAggregates`, which is how a user who uses both claude.ai and Claude Code
- * gets one Wrapped. The final, display-ready numbers (`WrappedStats`) are always
- * derived from an aggregate with `deriveStats`, never stored.
+ * Every parser (claude.ai export ZIP, Claude Code logs) produces an `Aggregate`:
+ * plain, summable counters only. claude.ai and Claude Code are two separate
+ * Wrappeds: an aggregate holds one source, and `deriveStats` refuses a mix.
+ * (`mergeAggregates` still exists for same-source parts, but the web no longer
+ * uses it.) The display-ready numbers (`WrappedStats`) are always derived from
+ * an aggregate with `deriveStats`, never stored.
  *
  * No message text ever leaves the parser: aggregates hold counts, never content.
  */
@@ -83,7 +84,13 @@ export type ArchetypeId =
   | 'escritor'
   | 'disenador'
   | 'buho'
-  | 'conversador';
+  | 'conversador'
+  // Claude Code
+  | 'refactorizador'
+  | 'explorador'
+  | 'operador'
+  | 'constructor'
+  | 'delegador';
 
 export interface Archetype {
   id: ArchetypeId;
@@ -94,7 +101,8 @@ export interface Archetype {
 /** Display-ready numbers for the free card, the packaging and the PDF. */
 export interface WrappedStats {
   year: number;
-  sources: Source[];
+  /** One Wrapped per service: claude.ai or Claude Code. */
+  source: Source;
   chats: number;
   messages: number;
   words: { human: number; assistant: number; total: number; ratio: number };
@@ -118,6 +126,8 @@ export interface WrappedStats {
     distinct: number;
     top: { category: ToolCategory; label: string; calls: number }[];
     webSearches: number;
+    /** Subagents launched (Claude Code `Task` / `Agent`). */
+    subagents: number;
   };
   longestChat: { messages: number; date: string | null };
   firstActivity: string | null;
