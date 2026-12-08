@@ -2,23 +2,23 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Aggregate, WrappedStats } from '@cwrapped/core';
 import { canCopyImage, copyPng, downloadPng } from '@/lib/exportImage';
-import { cleanHandle, EDITION_SIZE, EDITION_SOLD, FIGURE_PRICE_MXN, HANDLE_MAX, YEAR } from '@/lib/site';
+import { cleanHandle, EDITION_SIZE, HANDLE_MAX, YEAR } from '@/lib/site';
+import { startCheckout } from '@/lib/checkout';
+import type { Edition } from '@/lib/shopify';
 import { sourceParam, track } from '@/lib/analytics';
 import { CARD_SIZE, StoryCard, XCard, type CardFormat } from './ShareCard';
 import { PackBack, PackFront, PACK_SIZE } from './Packaging';
 import { Scaled } from './Scaled';
 import { SOURCES } from '@/lib/sources';
 
-export type OnOrder = (aggregate: Aggregate, handle: string) => void;
-
-/** Checkout comes in step 6 (Shopify). Only aggregate counters will be sent, never chat text. */
-export const onOrder: OnOrder = () => {};
+const fmtMxn = (n: number) => `$${n.toLocaleString('es-MX', { maximumFractionDigits: 2 })} MXN`;
 
 type Props = {
   stats: WrappedStats;
   aggregate: Aggregate;
   handle: string;
   onHandle: (h: string) => void;
+  edition: Edition | null;
 };
 
 function CardSection({ stats, handle }: { stats: WrappedStats; handle: string }) {
@@ -99,18 +99,61 @@ function CardSection({ stats, handle }: { stats: WrappedStats; handle: string })
 
 type Side = 'front' | 'back';
 
-function OrderPanel({ stats, aggregate, handle, onHandle }: Props) {
+function OrderPanel({ stats, aggregate, handle, onHandle, edition }: Props) {
   const info = SOURCES[stats.source];
-  const left = Math.max(0, EDITION_SIZE - EDITION_SOLD[stats.source]);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const soldOut = edition ? !edition.forSale : false;
+
+  async function order() {
+    if (busy || soldOut) return;
+    if (!handle) {
+      setNote('Escribe tu nombre para el empaque.');
+      input.current?.focus();
+      return;
+    }
+    setBusy(true);
+    setNote('');
+    if (edition) {
+      track('begin_checkout', {
+        currency: 'MXN',
+        value: edition.price,
+        items: [
+          {
+            item_id: stats.source === 'claude-ai' ? 'cai' : 'cc',
+            item_name: `${info.title} Wrapped ${YEAR}`,
+            price: edition.price,
+            quantity: 1,
+          },
+        ],
+      });
+    }
+    try {
+      const checkoutUrl = await startCheckout(stats.source, handle, aggregate);
+      window.location.assign(checkoutUrl);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No pudimos abrir la tienda. Intenta de nuevo.');
+      setBusy(false);
+    }
+  }
+
   return (
     <aside className="order-panel">
       <div className="stock">
         <span className="tag">EDICIÓN LIMITADA</span>
         <span>
-          <b>{left}</b> de {EDITION_SIZE} disponibles
+          {edition?.available != null ? (
+            <>
+              <b>{edition.available}</b> de {EDITION_SIZE} disponibles
+            </>
+          ) : (
+            <>{EDITION_SIZE} piezas numeradas</>
+          )}
         </span>
       </div>
       <h3>Figura + empaque con tus stats de {info.label}</h3>
+      {edition && <p className="price">{fmtMxn(edition.price)}</p>}
       <ul className="order-list">
         <li>Figura de 60 × 40 mm</li>
         <li>Empaque con tus números del año: frente y reverso como los ves aquí</li>
@@ -122,6 +165,7 @@ function OrderPanel({ stats, aggregate, handle, onHandle }: Props) {
         <span className="handle">
           <span>@</span>
           <input
+            ref={input}
             value={handle}
             maxLength={HANDLE_MAX}
             placeholder="tu_handle"
@@ -129,32 +173,23 @@ function OrderPanel({ stats, aggregate, handle, onHandle }: Props) {
             autoCapitalize="off"
             spellCheck={false}
             aria-label="Tu handle"
-            onChange={(e) => onHandle(cleanHandle(e.target.value))}
+            onChange={(e) => {
+              onHandle(cleanHandle(e.target.value));
+              if (note) setNote('');
+            }}
           />
         </span>
       </label>
-      <button
-        className="btn cta"
-        onClick={() => {
-          track('begin_checkout', {
-            currency: 'MXN',
-            value: FIGURE_PRICE_MXN,
-            items: [
-              {
-                item_id: stats.source === 'claude-ai' ? 'cai' : 'cc',
-                item_name: `${info.title} Wrapped ${YEAR}`,
-                price: FIGURE_PRICE_MXN,
-                quantity: 1,
-              },
-            ],
-          });
-          onOrder(aggregate, handle);
-        }}
-      >
-        Ordena tu figura
+      <button className="btn cta" disabled={busy || soldOut} onClick={() => void order()}>
+        {soldOut ? 'Agotado' : busy ? 'Abriendo la tienda…' : 'Ordena tu figura'}
       </button>
+      {note && (
+        <p className="order-note" role="alert">
+          {note}
+        </p>
+      )}
       <p className="label" style={{ margin: 0 }}>
-        Solo mandamos tus números ya contados para imprimir el empaque, nunca tus chats.
+        Solo mandamos tus números ya contados para imprimir el empaque, nunca tus chats. El pago es en Shopify.
       </p>
     </aside>
   );

@@ -158,6 +158,8 @@ code { font-family: var(--mono); }
 .pack-viewer > div:last-child { width: 100%; }
 .order-panel { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 14px; border: 1px solid var(--lime); background: rgba(198, 255, 61, 0.05); border-radius: 14px; padding: 22px; }
 .order-panel h3 { margin: 0; font-family: var(--display); font-size: 24px; line-height: 1.15; color: var(--text); letter-spacing: -0.02em; }
+.order-panel .price { margin: -6px 0 0; font-family: var(--display); font-weight: 700; font-size: 28px; color: var(--lime); }
+.order-note { margin: 0; color: var(--warn); font-size: 13px; }
 .order-list { margin: 0; padding-left: 18px; color: var(--soft); font-size: 14px; display: flex; flex-direction: column; gap: 6px; }
 .order-handle { display: flex; flex-direction: column; gap: 6px; }
 .order-handle .handle { max-width: none; }

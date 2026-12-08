@@ -11,6 +11,7 @@ import { SOURCES } from '@/lib/sources';
 import { Faq, Hero, SourcePanel, Tabs } from './Landing';
 import { Results } from './Results';
 import { ClaudeMark } from './ClaudeMark';
+import type { Edition } from '@/lib/shopify';
 
 type Phase = 'boot' | 'landing' | 'processing' | 'results';
 
@@ -65,7 +66,7 @@ function ExportLinks({ links, onClose }: { links: ExportLink[]; onClose: () => v
 }
 
 /** One Wrapped: claude.ai or Claude Code. The two are never added together. */
-export function Wrapped({ source }: { source: Source }) {
+export function Wrapped({ source, edition }: { source: Source; edition: Edition | null }) {
   const info = SOURCES[source];
   const [phase, setPhase] = useState<Phase>('boot');
   const [aggregate, setAggregate] = useState<Aggregate | null>(null);
@@ -202,7 +203,7 @@ export function Wrapped({ source }: { source: Source }) {
       {phase === 'landing' && <SourcePanel source={source} onPick={onPick} onError={setError} />}
       {phase === 'processing' && <ProgressView progress={progress} what={what} />}
       {phase === 'results' && stats && aggregate && (
-        <Results stats={stats} aggregate={aggregate} handle={handle} onHandle={onHandle} />
+        <Results stats={stats} aggregate={aggregate} handle={handle} onHandle={onHandle} edition={edition} />
       )}
       {phase !== 'results' && <Faq />}
 
