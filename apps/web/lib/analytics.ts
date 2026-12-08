@@ -125,6 +125,22 @@ export function track<E extends EventName>(event: E, ...args: Args<E>): void {
   toVercel(event, params);
 }
 
+/**
+ * GA's anonymous client id for this browser, so the server-side `purchase` joins
+ * the same visit. Null without GA or if it doesn't answer quickly.
+ */
+export function getGaClientId(): Promise<string | null> {
+  const g = gtag();
+  if (!g) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), 800);
+    g('get', GA_ID, 'client_id', (id: unknown) => {
+      clearTimeout(timer);
+      resolve(typeof id === 'string' ? id : null);
+    });
+  });
+}
+
 /** page_view without the URL fragment (the CLI's #d= never reaches Google). */
 export function trackPageView(): void {
   if (typeof window === 'undefined') return;

@@ -100,7 +100,7 @@ export class SoldOutError extends Error {}
  * The line carries the handle to print (visible) and the aggregate counters
  * (hidden, `_` prefix) that the paid-order webhook turns into the packaging PDF.
  */
-export async function createCheckout(source: Source, handle: string, payload: string): Promise<string> {
+export async function createCheckout(source: Source, handle: string, payload: string, gaClientId: string | null = null): Promise<string> {
   const variant = await variantFor(source);
   if (!variant) throw new Error(`No existe el producto ${PRODUCT_HANDLE[source]} en el canal headless.`);
   if (!variant.availableForSale || (variant.quantityAvailable !== null && variant.quantityAvailable <= 0)) {
@@ -120,7 +120,7 @@ export async function createCheckout(source: Source, handle: string, payload: st
           ],
         },
       ],
-      attributes: [{ key: '_source', value: source }],
+      attributes: [{ key: '_source', value: source }, ...(gaClientId ? [{ key: '_ga_cid', value: gaClientId }] : [])],
       buyerIdentity: { countryCode: 'MX' },
     },
   });

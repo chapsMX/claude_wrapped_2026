@@ -23,7 +23,7 @@ function fail(status: number, error: string, reason: string, source: string, sta
  */
 export async function POST(req: Request) {
   const started = Date.now();
-  let body: { source?: unknown; handle?: unknown; payload?: unknown };
+  let body: { source?: unknown; handle?: unknown; payload?: unknown; gaClientId?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -48,7 +48,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const checkoutUrl = await createCheckout(source, handle, payload);
+    // GA's anonymous client id (e.g. 123456789.1700000000), only if it has that shape.
+    const gaClientId = typeof body.gaClientId === 'string' && /^\d{1,12}\.\d{1,12}$/.test(body.gaClientId) ? body.gaClientId : null;
+    const checkoutUrl = await createCheckout(source, handle, payload, gaClientId);
     log('checkout_created', { source, ms: Date.now() - started });
     return Response.json({ checkoutUrl });
   } catch (err) {

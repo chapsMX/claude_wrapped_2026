@@ -1,14 +1,15 @@
 import { encodeAggregate, type Aggregate, type Source } from '@cwrapped/core';
+import { getGaClientId } from './analytics';
 
 /** Sends the counters (never chat text) and the handle to our server, which returns Shopify's checkout URL. */
 export async function startCheckout(source: Source, handle: string, aggregate: Aggregate): Promise<string> {
-  const payload = await encodeAggregate(aggregate);
+  const [payload, gaClientId] = await Promise.all([encodeAggregate(aggregate), getGaClientId()]);
   let res: Response;
   try {
     res = await fetch('/api/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ source, handle, payload }),
+      body: JSON.stringify({ source, handle, payload, gaClientId }),
     });
   } catch {
     throw new Error('Sin conexión. Revisa tu internet e intenta de nuevo.');

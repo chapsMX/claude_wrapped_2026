@@ -30,12 +30,13 @@ const sheet: CSSProperties = {
 const panel: CSSProperties = { background: '#15181D', border: '1px solid #262B33', borderRadius: 10, padding: '8px 10px', display: 'flex', flexDirection: 'column' };
 const corner = (pos: CSSProperties): CSSProperties => ({ position: 'absolute', width: 14, height: 14, ...pos });
 
-type Props = { stats: WrappedStats; handle: string };
+/** `edition`: the piece number, assigned at payment. The web preview shows the placeholder. */
+type Props = { stats: WrappedStats; handle: string; edition?: number };
 
 const userName = (handle: string) => handle || 'tú';
 const hasExport = (s: WrappedStats) => s.source === 'claude-ai';
 
-export function PackFront({ stats, handle }: Props) {
+export function PackFront({ stats, handle, edition = EDITION_PLACEHOLDER }: Props) {
   const facts = [
     { k: '// líneas de código', v: fmtCompact(stats.codeLines) },
     { k: `// gasto anual · ${fmtTokens(stats.tokens.total, stats.tokens.isEstimate)} tokens`, v: fmtUsd(stats.cost.usd, stats.cost.isEstimate) },
@@ -71,7 +72,7 @@ export function PackFront({ stats, handle }: Props) {
           <div style={{ height: 44, boxSizing: 'border-box', borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '0 12px' }}>
             <span style={{ fontWeight: 700, letterSpacing: 0.5, color: '#8A93A0', whiteSpace: 'nowrap' }}>EDICIÓN LIMITADA</span>
             <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 24, color: '#C6FF3D', whiteSpace: 'nowrap' }}>
-              {EDITION_PLACEHOLDER}/{EDITION_SIZE}
+              {edition}/{EDITION_SIZE}
             </span>
           </div>
         </div>
@@ -122,7 +123,7 @@ export function PackFront({ stats, handle }: Props) {
 
 const BARCODE = [3, 1, 2, 1, 4, 1, 1, 2, 3, 1, 2, 4, 1, 1, 3, 2, 1, 2, 1, 4, 2, 1, 3, 1, 1, 2, 4, 1, 2, 1, 3, 1, 2, 2, 1, 4, 1, 2, 1, 3];
 
-export function PackBack({ stats, handle }: Props) {
+export function PackBack({ stats, handle, edition = EDITION_PLACEHOLDER }: Props) {
   const peak = stats.peak ? `pico: ${WEEKDAYS_SHORT[stats.peak.weekday]} ${fmtHour(stats.peak.hour)}` : 'pico: —';
   const humanPct = stats.words.total ? Math.round((stats.words.human / stats.words.total) * 100) : 50;
   const topMax = stats.tools.top[0]?.calls ?? 0;
@@ -143,7 +144,7 @@ export function PackBack({ stats, handle }: Props) {
     hasExport(stats) ? { k: 'imágenes', v: fmtInt(stats.images) } : { k: 'subagentes', v: fmtInt(stats.tools.subagents) },
     { k: 'búsquedas_web', v: fmtInt(stats.tools.webSearches) },
   ];
-  const code = `${stats.year}-${String(stats.activeDays).padStart(3, '0')}-${String(EDITION_PLACEHOLDER).padStart(4, '0')}`;
+  const code = `${stats.year}-${String(stats.activeDays).padStart(3, '0')}-${String(edition).padStart(4, '0')}`;
 
   return (
     <div style={{ ...sheet, padding: '80px 41px 41px 41px' }}>
