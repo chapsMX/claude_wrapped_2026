@@ -42,6 +42,7 @@ code { font-family: var(--mono); }
 .hero h1 { display: flex; align-items: flex-start; gap: 0.22em; }
 .title-mark { flex: 0 0 auto; width: 0.8em; height: 0.8em; margin-top: 0.08em; }
 .hero p { margin: 16px 0 0; color: var(--soft); font-size: 16px; }
+.hero p b { color: var(--lime); font-weight: 700; }
 .lime-rule { height: 5px; background: var(--lime); margin: 20px -20px; }
 
 .label { font-size: 13px; color: var(--muted); }

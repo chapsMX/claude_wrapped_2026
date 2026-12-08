@@ -20,7 +20,8 @@ export function Hero({ source }: { source: Source }) {
       </h1>
       <div className="lime-rule" aria-hidden />
       <p>
-        Tu 2026 con Claude, en una tarjeta. Elige tu Wrapped de claude.ai (tus conversaciones) o de Claude Code (tus
+        Tu 2026 con Claude, en una tarjeta gratis para compartir o en una <b>edición de colección con figura física</b> y
+        todas tus stats, limitada a 750 piezas. Elige tu Wrapped de claude.ai (tus conversaciones) o de Claude Code (tus
         sesiones programando). Todo se procesa en tu dispositivo y no guardamos tus datos.
       </p>
       <Preview source={source} />
