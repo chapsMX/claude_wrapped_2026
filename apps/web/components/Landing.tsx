@@ -6,6 +6,7 @@ import { Dropzone } from './Dropzone';
 import { canPickDirectory, fromFileList, pickClaudeFolder, type Picked } from '@/lib/inputs';
 import { SOURCE_ORDER, SOURCES } from '@/lib/sources';
 import { ClaudeMark } from './ClaudeMark';
+import { ExportHelp } from './ExportHelp';
 
 export function Hero() {
   return (
@@ -44,17 +45,22 @@ function ClaudeAiPanel({ onPick }: { onPick: (p: Picked[]) => void }) {
       <h2 className="h2">Tus conversaciones del año en claude.ai</h2>
       <ol className="steps">
         <li>
-          En claude.ai ve a <b>Settings → Privacy → Export data</b>.
+          En claude.ai ve a <b>Settings → Privacy → Export data</b> y elige <b>Custom</b>: del <b>1 de enero de 2026</b> a
+          hoy.
         </li>
         <li>
-          Te llega un correo con varios archivos. Descarga <b>conversations-000.zip</b> (los demás no hacen falta).
+          Autoriza la descarga en el correo que te llega y vuelve a dar <b>Export</b> en claude.ai.
         </li>
-        <li>Suéltalo aquí.</li>
+        <li>
+          Del correo <b>“Your data is ready for download”</b> baja el <b>.json</b> y suéltalo aquí. Te damos el enlace a
+          tu ZIP.
+        </li>
       </ol>
+      <ExportHelp />
       <Dropzone
         onPick={onPick}
-        title="Suelta aquí tu conversations-000.zip"
-        hint=".zip o conversations.json · da clic para elegirlo"
+        title="Suelta aquí el .json del correo"
+        hint="o tu conversations-000.zip · da clic para elegirlo"
         accept=".zip,.dms,.json,application/zip,application/json"
       />
       <p className="privacy-note">Tus chats se leen en tu navegador y nunca se suben.</p>
@@ -174,9 +180,10 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     q: '¿Cómo exporto mi data?',
     a: (
       <>
-        claude.ai: Settings → Privacy → Export data, y del correo baja <code>conversations-000.zip</code>. ¿Usas la app de
-        escritorio o el celular? El export se pide desde claude.ai en el navegador. Claude Code: no hay que exportar nada;
-        tus sesiones ya están en la carpeta <code>.claude</code> de tu usuario.
+        claude.ai: Settings → Privacy → Export data, con el periodo del 1 de enero de 2026 a hoy. Autorizas por correo,
+        vuelves a exportar y del segundo correo bajas un <code>.json</code> que sueltas aquí; con él te damos el enlace a
+        tu <code>conversations-000.zip</code>. <ExportHelp label="Ver los pasos completos" /> Claude Code: no hay que
+        exportar nada; tus sesiones ya están en la carpeta <code>.claude</code> de tu usuario.
       </>
     ),
   },
@@ -189,7 +196,7 @@ export function Faq() {
       {FAQ.map((item) => (
         <details key={item.q}>
           <summary>{item.q}</summary>
-          <p>{item.a}</p>
+          <div className="faq-a">{item.a}</div>
         </details>
       ))}
     </section>

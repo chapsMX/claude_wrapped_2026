@@ -39,11 +39,12 @@ function ExportLinks({ links, onClose }: { links: ExportLink[]; onClose: () => v
   return (
     <section ref={ref} className="manifest" aria-live="polite">
       <div>
-        <span className="label">// ese es el índice del correo</span>
+        <span className="label">// último paso</span>
         <h2 className="h2">Ahora baja tu conversations-000.zip</h2>
         <p className="lead">
-          El JSON solo trae enlaces. Da clic abajo: se abre claude.ai con tu sesión y se descarga el archivo. Luego
-          suéltalo aquí. Los enlaces vencen en 24 horas y a veces solo sirven una vez.
+          Ese .json solo trae los enlaces a tu export. Da clic abajo: se abre claude.ai con tu sesión y se descarga el
+          ZIP con tus conversaciones. Suéltalo aquí. Por seguridad tu navegador no nos deja bajarlo por ti, y así tus
+          chats nunca pasan por nosotros. Los enlaces vencen en 24 horas y a veces solo sirven una vez.
         </p>
       </div>
       <div className="manifest-links">
@@ -126,7 +127,7 @@ export function Wrapped({ source }: { source: Source }) {
               ? 'Eso son sesiones de Claude Code. Tienen su propio Wrapped: cámbiate al tab Claude Code.'
               : sorted.otherExportZips.length
                 ? `Ese archivo (${sorted.otherExportZips[0]}) no trae tus chats. Del export, el que sirve es conversations-000.zip.`
-                : 'No encontramos tu export. Sube conversations-000.zip (o conversations.json).'
+                : 'No encontramos tu export. Suelta el .json del correo “Your data is ready for download” o tu conversations-000.zip.'
             : sorted.claudeAi.length || sorted.links.length
               ? 'Ese es tu export de claude.ai. Tiene su propio Wrapped: cámbiate al tab claude.ai.'
               : 'No encontramos sesiones de Claude Code. Elige tu carpeta .claude (o su carpeta projects).',
