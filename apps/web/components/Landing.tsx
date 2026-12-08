@@ -8,6 +8,7 @@ import { canPickDirectory, fromFileList, pickClaudeFolder, type Picked } from '@
 import { SOURCE_ORDER, SOURCES } from '@/lib/sources';
 import { ClaudeMark } from './ClaudeMark';
 import { ExportHelp } from './ExportHelp';
+import { sourceParam, track } from '@/lib/analytics';
 
 export function Hero({ source }: { source: Source }) {
   return (
@@ -22,7 +23,7 @@ export function Hero({ source }: { source: Source }) {
       <p>
         Tu 2026 con Claude, en una tarjeta gratis para compartir o en una <b>edición de colección con figura física</b> y
         todas tus stats, limitada a 750 piezas. Elige tu Wrapped de claude.ai (tus conversaciones) o de Claude Code (tus
-        sesiones programando). Todo se procesa en tu dispositivo y no guardamos tus datos.
+        sesiones programando). Tus chats y tus datos de Claude nunca salen de tu dispositivo.
       </p>
       <Preview source={source} />
     </section>
@@ -33,7 +34,13 @@ export function Tabs({ current }: { current: Source }) {
   return (
     <nav className="tabs" aria-label="Elige tu Wrapped">
       {SOURCE_ORDER.map((s) => (
-        <Link key={s} href={SOURCES[s].path} aria-current={s === current ? 'page' : undefined} className="tab">
+        <Link
+          key={s}
+          href={SOURCES[s].path}
+          aria-current={s === current ? 'page' : undefined}
+          className="tab"
+          onClick={() => s !== current && track('tab_selected', { source: sourceParam(s) })}
+        >
           {SOURCES[s].label}
         </Link>
       ))}
@@ -65,7 +72,11 @@ function ClaudeAiPanel({ onPick }: { onPick: (p: Picked[]) => void }) {
         </div>
         <div className="source-side">
           <Dropzone
-            onPick={onPick}
+            onPick={(picked, method) => {
+              const zip = picked.some((p) => /\.(zip|dms)$/i.test(p.file.name));
+              track('file_selected', { source: 'claude_ai', method, file_type: zip ? 'zip' : 'json' });
+              onPick(picked);
+            }}
             title="Suelta aquí el .json del correo"
             hint="o tu conversations-000.zip · da clic para elegirlo"
             accept=".zip,.dms,.json,application/zip,application/json"
@@ -91,7 +102,10 @@ function ClaudeCodePanel({ onPick, onError }: { onPick: (p: Picked[]) => void; o
     }
     try {
       const picked = await pickClaudeFolder();
-      if (picked) onPick(picked);
+      if (picked) {
+        track('folder_selected', { source: 'claude_code', method: 'directory_picker' });
+        onPick(picked);
+      }
     } catch {
       onError('No pudimos abrir esa carpeta. Intenta de nuevo o arrástrala aquí.');
     }
@@ -122,7 +136,10 @@ function ClaudeCodePanel({ onPick, onError }: { onPick: (p: Picked[]) => void; o
         </div>
         <div className="source-side">
           <Dropzone
-            onPick={onPick}
+            onPick={(picked) => {
+              track('folder_selected', { source: 'claude_code', method: 'drop' });
+              onPick(picked);
+            }}
             onBrowse={() => void browse()}
             title="Elige tu carpeta .claude"
             hint="o arrástrala aquí · solo leemos los archivos .jsonl de la carpeta projects"
@@ -144,7 +161,10 @@ function ClaudeCodePanel({ onPick, onError }: { onPick: (p: Picked[]) => void; o
             type="file"
             hidden
             onChange={(e) => {
-              if (e.target.files?.length) onPick(fromFileList(e.target.files));
+              if (e.target.files?.length) {
+                track('folder_selected', { source: 'claude_code', method: 'webkitdirectory' });
+                onPick(fromFileList(e.target.files));
+              }
               e.target.value = '';
             }}
           />
@@ -195,10 +215,11 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     q: '¿Es seguro usar Claude Wrapped?',
     a: (
       <>
-        Sí. Tus archivos se procesan en tu navegador y solo se cuentan números: no los subimos y no guardamos nada.
+        Sí. Tus archivos se procesan en tu navegador y solo se cuentan números: tus chats y tus datos de Claude nunca salen de tu dispositivo.
         Puedes comprobarlo en las herramientas de desarrollador (pestaña Network) mientras procesas. Si compras la
         figura, solo se mandan las estadísticas ya contadas para imprimir tu empaque, nunca el texto de tus chats ni tu
-        código.
+        código. Usamos Google Analytics (con cookies de medición) para saber cuánta gente usa el sitio, sin ver tus datos
+        ni tus números.
       </>
     ),
   },

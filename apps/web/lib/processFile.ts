@@ -1,6 +1,17 @@
 import type { Aggregate, Source } from '@cwrapped/core';
 import type { WorkerRequest, WorkerResponse } from './zip.worker';
 import { YEAR } from './site';
+import type { RejectReason } from './analytics';
+
+/** A processing failure, with its category for analytics (never the message). */
+export class ProcessError extends Error {
+  constructor(
+    message: string,
+    readonly reason: RejectReason,
+  ) {
+    super(message);
+  }
+}
 
 export type Progress = { phase: 'unzip' | 'parse' | 'code'; ratio: number };
 
@@ -21,12 +32,12 @@ export function processInputs(source: Source, files: File[], onProgress: (p: Pro
         resolve(m.aggregate);
       } else {
         done();
-        reject(new Error(m.message));
+        reject(new ProcessError(m.message, m.reason));
       }
     };
     worker.onerror = () => {
       done();
-      reject(new Error('No pudimos procesar tus archivos en este navegador.'));
+      reject(new ProcessError('No pudimos procesar tus archivos en este navegador.', 'parse_error'));
     };
     const req: WorkerRequest = { source, files, year: YEAR, timeZone: userTimeZone() };
     worker.postMessage(req);

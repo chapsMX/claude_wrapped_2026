@@ -5,18 +5,26 @@
  * Aggregate (counters only). No chat text leaves this worker; nothing goes over the network.
  */
 import { Unzip, UnzipInflate, type UnzipFile } from 'fflate';
+import type { RejectReason } from './analytics';
 import { createClaudeCodeParser, parseClaudeAiExport, type Aggregate, type Source } from '@cwrapped/core';
 
 export type WorkerRequest = { source: Source; files: File[]; year: number; timeZone: string };
 export type WorkerResponse =
   | { type: 'progress'; phase: 'unzip' | 'parse' | 'code'; ratio: number }
   | { type: 'done'; aggregate: Aggregate }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string; reason: RejectReason };
 
 declare const self: DedicatedWorkerGlobalScope;
 const post = (m: WorkerResponse) => self.postMessage(m);
 
-class UserError extends Error {}
+class UserError extends Error {
+  constructor(
+    message: string,
+    readonly reason: RejectReason = 'parse_error',
+  ) {
+    super(message);
+  }
+}
 
 const TARGET = /(^|\/)conversations\.json$/i;
 
@@ -152,12 +160,12 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
     if (source === 'claude-ai') {
       const aggregate = await readClaudeAi(files, year, timeZone, tick);
       if (aggregate.messagesHuman === 0) {
-        throw new UserError(`Tu export de claude.ai no tiene mensajes de ${year}. Si acabas de pedirlo, revisa que sea de tu cuenta actual.`);
+        throw new UserError(`Tu export de claude.ai no tiene mensajes de ${year}. Si acabas de pedirlo, revisa que sea de tu cuenta actual.`, 'no_2026_data');
       }
       post({ type: 'done', aggregate });
     } else {
       const aggregate = await readClaudeCode(files, year, timeZone, tick);
-      if (aggregate.messagesHuman === 0) throw new UserError(`Tu carpeta de Claude Code no tiene sesiones de ${year}.`);
+      if (aggregate.messagesHuman === 0) throw new UserError(`Tu carpeta de Claude Code no tiene sesiones de ${year}.`, 'no_2026_data');
       post({ type: 'done', aggregate });
     }
   } catch (err) {
@@ -167,6 +175,7 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
         : err instanceof RangeError
           ? 'Tus datos son demasiado grandes para este navegador. Prueba en Chrome o en una compu con más memoria.'
           : 'Algo falló al procesar tus archivos. Intenta de nuevo.';
-    post({ type: 'error', message });
+    const reason: RejectReason = err instanceof UserError ? err.reason : err instanceof RangeError ? 'too_large' : 'parse_error';
+    post({ type: 'error', message, reason });
   }
 };

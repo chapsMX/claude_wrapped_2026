@@ -12,6 +12,9 @@ export const EDITION_PLACEHOLDER = 0;
  */
 export const EDITION_SOLD: Record<'claude-ai' | 'claude-code', number> = { 'claude-ai': 0, 'claude-code': 0 };
 
+/** TODO(paso 6): sale del precio de cada producto en Shopify. Solo se usa para el evento begin_checkout. */
+export const FIGURE_PRICE_MXN = 0;
+
 export const HANDLE_MAX = 20;
 
 export function cleanHandle(raw: string): string {

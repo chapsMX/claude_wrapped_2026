@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Aggregate, WrappedStats } from '@cwrapped/core';
 import { canCopyImage, copyPng, downloadPng } from '@/lib/exportImage';
-import { cleanHandle, EDITION_SIZE, EDITION_SOLD, HANDLE_MAX } from '@/lib/site';
+import { cleanHandle, EDITION_SIZE, EDITION_SOLD, FIGURE_PRICE_MXN, HANDLE_MAX, YEAR } from '@/lib/site';
+import { sourceParam, track } from '@/lib/analytics';
 import { CARD_SIZE, StoryCard, XCard, type CardFormat } from './ShareCard';
 import { PackBack, PackFront, PACK_SIZE } from './Packaging';
 import { Scaled } from './Scaled';
@@ -31,6 +32,12 @@ function CardSection({ stats, handle }: { stats: WrappedStats; handle: string })
 
   useEffect(() => setCopyOk(canCopyImage()), []);
 
+  const pick = (f: CardFormat) => {
+    if (f === format) return;
+    setFormat(f);
+    track('card_format_selected', { source: sourceParam(stats.source), format: f });
+  };
+
   async function run(kind: 'download' | 'copy') {
     const node = stage.current;
     if (!node || busy) return;
@@ -39,8 +46,10 @@ function CardSection({ stats, handle }: { stats: WrappedStats; handle: string })
     try {
       if (kind === 'download') {
         await downloadPng(node, size.width, size.height, `claude-wrapped-2026-${stats.source}-${format === 'story' ? 'historia' : 'x'}.png`);
+        track('card_downloaded', { source: sourceParam(stats.source), format });
       } else {
         await copyPng(node, size.width, size.height);
+        track('card_copied', { source: sourceParam(stats.source), format });
         setNote('Imagen copiada. Pégala en tu post.');
       }
     } catch {
@@ -62,10 +71,10 @@ function CardSection({ stats, handle }: { stats: WrappedStats; handle: string })
         </div>
         <div className="card-actions">
           <div className="seg" role="group" aria-label="Formato">
-            <button aria-pressed={format === 'story'} onClick={() => setFormat('story')}>
+            <button aria-pressed={format === 'story'} onClick={() => pick('story')}>
               Historias 1080×1920
             </button>
-            <button aria-pressed={format === 'x'} onClick={() => setFormat('x')}>
+            <button aria-pressed={format === 'x'} onClick={() => pick('x')}>
               X 1200×675
             </button>
           </div>
@@ -124,7 +133,24 @@ function OrderPanel({ stats, aggregate, handle, onHandle }: Props) {
           />
         </span>
       </label>
-      <button className="btn cta" onClick={() => onOrder(aggregate, handle)}>
+      <button
+        className="btn cta"
+        onClick={() => {
+          track('begin_checkout', {
+            currency: 'MXN',
+            value: FIGURE_PRICE_MXN,
+            items: [
+              {
+                item_id: stats.source === 'claude-ai' ? 'cai' : 'cc',
+                item_name: `${info.title} Wrapped ${YEAR}`,
+                price: FIGURE_PRICE_MXN,
+                quantity: 1,
+              },
+            ],
+          });
+          onOrder(aggregate, handle);
+        }}
+      >
         Ordena tu figura
       </button>
       <p className="label" style={{ margin: 0 }}>
@@ -138,6 +164,24 @@ export function Results(props: Props) {
   const { stats, handle } = props;
   const info = SOURCES[stats.source];
   const [side, setSide] = useState<Side>('front');
+  const viewer = useRef<HTMLDivElement>(null);
+
+  // packaging_preview_viewed: once, when the pack is at least half on screen.
+  useEffect(() => {
+    const el = viewer.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          track('packaging_preview_viewed', { source: sourceParam(stats.source) });
+          io.disconnect();
+        }
+      },
+      { threshold: 0.5 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [stats.source]);
 
   return (
     <div className="results">
@@ -152,7 +196,7 @@ export function Results(props: Props) {
                 Reverso
               </button>
           </div>
-          <div className="pack-viewer">
+          <div className="pack-viewer" ref={viewer}>
             <Scaled width={PACK_SIZE.width} height={PACK_SIZE.height} className="shadow">
               {side === 'front' ? <PackFront stats={stats} handle={handle} /> : <PackBack stats={stats} handle={handle} />}
             </Scaled>

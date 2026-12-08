@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@cwrapped/core": "*",
+    "@next/third-parties": "^16.5.1",
     "fflate": "^0.8.4",
     "html-to-image": "^1.11.13",
     "next": "^16.5.1",

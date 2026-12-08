@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import { YEAR } from '@/lib/site';
 import { MONTHS } from '@/lib/format';
+import { track } from '@/lib/analytics';
 
 /** claude.ai's date picker shows US dates (month/day/year). */
 const usDate = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
@@ -14,6 +15,7 @@ export function ExportHelp({ label = 'Ver los pasos con detalle' }: { label?: st
   const open = () => {
     setToday(new Date());
     ref.current?.showModal();
+    track('instructions_opened', { source: 'claude_ai' });
   };
   const close = () => ref.current?.close();
   const to = today ? usDate(today) : '';

@@ -3,7 +3,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { collectDrop, fromFileList, type Picked } from '@/lib/inputs';
 
 type Props = {
-  onPick: (p: Picked[]) => void;
+  onPick: (p: Picked[], method: 'drop' | 'picker') => void;
   title: string;
   hint: string;
   /** File types for the file picker (claude.ai). */
@@ -39,7 +39,7 @@ export function Dropzone({ onPick, title, hint, accept, onBrowse, children }: Pr
       onDrop={(e) => {
         e.preventDefault();
         setOver(false);
-        void collectDrop(e.dataTransfer).then((p) => p.length && onPick(p));
+        void collectDrop(e.dataTransfer).then((p) => p.length && onPick(p, 'drop'));
       }}
     >
       {!onBrowse && (
@@ -49,7 +49,7 @@ export function Dropzone({ onPick, title, hint, accept, onBrowse, children }: Pr
           multiple
           accept={accept}
           onChange={(e) => {
-            if (e.target.files?.length) onPick(fromFileList(e.target.files));
+            if (e.target.files?.length) onPick(fromFileList(e.target.files), 'picker');
             e.target.value = '';
           }}
         />

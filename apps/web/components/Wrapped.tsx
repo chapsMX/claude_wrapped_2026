@@ -1,7 +1,9 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { decodeAggregate, deriveStats, payloadFromHash, type Aggregate, type Source } from '@cwrapped/core';
-import { processInputs, type Progress } from '@/lib/processFile';
+import { ProcessError, processInputs, type Progress } from '@/lib/processFile';
+import { sourceParam, track, trackOncePerSession } from '@/lib/analytics';
+import { takeCliHash } from '@/lib/cliHash';
 import { sortInputs, type ExportLink, type Picked } from '@/lib/inputs';
 import { clearWrapped, loadWrapped, saveWrapped } from '@/lib/store';
 import { SITE_HOST, YEAR } from '@/lib/site';
@@ -72,13 +74,14 @@ export function Wrapped({ source }: { source: Source }) {
   const [error, setError] = useState('');
   const [links, setLinks] = useState<ExportLink[]>([]);
   const [handle, setHandle] = useState('');
+  const sp = sourceParam(source);
 
   // Start: this source's stored stats + stats from the CLI in the URL fragment.
   // Also reacts to a new #d= on an already-open tab.
   useEffect(() => {
     const ingest = async () => {
       let current = loadWrapped(source);
-      const payload = payloadFromHash(window.location.hash);
+      const payload = payloadFromHash(takeCliHash());
       if (payload) {
         try {
           const agg = await decodeAggregate(payload);
@@ -92,8 +95,11 @@ export function Wrapped({ source }: { source: Source }) {
           saveWrapped(agg);
           current = agg;
           setError('');
+          track('cli_payload_loaded', { source: sourceParam(source) });
+          track('wrapped_generated', { source: sourceParam(source), entry: 'cli' });
         } catch (err) {
           setError(err instanceof Error ? err.message : 'El enlace no es válido.');
+          track('data_rejected', { source: sourceParam(source), reason: 'invalid_payload' });
         }
         // Drop the fragment so it isn't kept in history or shared by accident.
         history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -122,6 +128,8 @@ export function Wrapped({ source }: { source: Source }) {
           setLinks(sorted.links);
           return;
         }
+        const otherSource = source === 'claude-ai' ? sorted.claudeCode.length || sorted.otherExportZips.length : sorted.claudeAi.length || sorted.links.length;
+        track('data_rejected', { source: sp, reason: otherSource || source === 'claude-ai' ? 'wrong_file' : 'no_logs_found' });
         setError(
           source === 'claude-ai'
             ? sorted.claudeCode.length
@@ -147,13 +155,21 @@ export function Wrapped({ source }: { source: Source }) {
         saveWrapped(agg);
         setAggregate(agg);
         setPhase('results');
+        track('wrapped_generated', { source: sp, entry: source === 'claude-ai' ? 'zip' : 'folder' });
       } catch (err) {
         setError(err instanceof Error ? err.message : 'No pudimos procesar tus archivos.');
+        track('data_rejected', { source: sp, reason: err instanceof ProcessError ? err.reason : 'parse_error' });
         setPhase(back);
       }
     },
-    [source, aggregate],
+    [source, sp, aggregate],
   );
+
+  const onHandle = (h: string) => {
+    setHandle(h);
+    // Only that a handle was typed, once per session; never its value.
+    if (h) trackOncePerSession(`handle:${source}`, 'handle_entered', { source: sp });
+  };
 
   const reset = () => {
     clearWrapped(source);
@@ -186,7 +202,7 @@ export function Wrapped({ source }: { source: Source }) {
       {phase === 'landing' && <SourcePanel source={source} onPick={onPick} onError={setError} />}
       {phase === 'processing' && <ProgressView progress={progress} what={what} />}
       {phase === 'results' && stats && aggregate && (
-        <Results stats={stats} aggregate={aggregate} handle={handle} onHandle={setHandle} />
+        <Results stats={stats} aggregate={aggregate} handle={handle} onHandle={onHandle} />
       )}
       {phase !== 'results' && <Faq />}
 
