@@ -47,8 +47,8 @@ export function PackFront({ stats, handle }: Props) {
       <div style={{ fontWeight: 700, letterSpacing: 1, color: '#F4F5F7', borderBottom: '1px solid #262B33', paddingBottom: 6 }}>{SOURCES[stats.source].packLine}</div>
 
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-        <h1 style={{ margin: 0, fontFamily: DISPLAY, fontWeight: 700, fontSize: 54, lineHeight: 0.95, letterSpacing: -2, color: '#F4F5F7', textAlign: 'center' }}>
-          Claude Wrapped
+        <h1 style={{ margin: 0, fontFamily: DISPLAY, fontWeight: 700, fontSize: 46, lineHeight: 0.95, letterSpacing: -2, color: '#F4F5F7', textAlign: 'center', whiteSpace: 'nowrap' }}>
+          {SOURCES[stats.source].title} Wrapped
           <br />
           <span style={{ color: '#C6FF3D' }}>{stats.year}</span>
         </h1>

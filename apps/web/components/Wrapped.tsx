@@ -8,6 +8,7 @@ import { SITE_HOST, YEAR } from '@/lib/site';
 import { SOURCES } from '@/lib/sources';
 import { Faq, Hero, SourcePanel, Tabs } from './Landing';
 import { Results } from './Results';
+import { ClaudeMark } from './ClaudeMark';
 
 type Phase = 'boot' | 'landing' | 'processing' | 'results';
 
@@ -163,9 +164,12 @@ export function Wrapped({ source }: { source: Source }) {
   };
 
   return (
-    <main className="page">
+    <main className={`page${phase === 'results' ? ' compact' : ''}`}>
       <header className="topbar">
-        <span>CLAUDE WRAPPED // {YEAR}</span>
+        <span className="brand">
+          <ClaudeMark className="topbar-mark" />
+          CLAUDE WRAPPED // {YEAR}
+        </span>
         <span>{SITE_HOST}</span>
       </header>
 

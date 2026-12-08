@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Aggregate, WrappedStats } from '@cwrapped/core';
 import { canCopyImage, copyPng, downloadPng } from '@/lib/exportImage';
-import { cleanHandle, EDITION_SIZE, HANDLE_MAX } from '@/lib/site';
+import { cleanHandle, EDITION_SIZE, EDITION_SOLD, HANDLE_MAX } from '@/lib/site';
 import { CARD_SIZE, StoryCard, XCard, type CardFormat } from './ShareCard';
 import { PackBack, PackFront, PACK_SIZE } from './Packaging';
 import { Scaled } from './Scaled';
@@ -51,9 +51,9 @@ function CardSection({ stats, handle }: { stats: WrappedStats; handle: string })
   }
 
   return (
-    <section>
-      <span className="label">// gratis</span>
-      <h2 className="h2">Tu tarjeta</h2>
+    <section className="share-extra">
+      <span className="label">// extra · gratis</span>
+      <h2 className="h3">Comparte tu tarjeta</h2>
       <div className="card-row">
         <div className={format === 'story' ? 'story-frame' : undefined}>
           <Scaled width={size.width} height={size.height} className="shadow">
@@ -69,7 +69,7 @@ function CardSection({ stats, handle }: { stats: WrappedStats; handle: string })
               X 1200×675
             </button>
           </div>
-          <button className="btn" disabled={!!busy} onClick={() => void run('download')}>
+          <button className="btn ghost" disabled={!!busy} onClick={() => void run('download')}>
             {busy === 'download' ? 'Generando…' : 'Descargar PNG'}
           </button>
           {copyOk && (
@@ -78,7 +78,7 @@ function CardSection({ stats, handle }: { stats: WrappedStats; handle: string })
             </button>
           )}
           {note && <p>{note}</p>}
-          <p>La tarjeta trae lo principal. Todo lo demás (gasto, energía, líneas de código, horarios, herramientas y 14 stats más) viene en el empaque.</p>
+          <p>La tarjeta trae lo principal. Todo lo demás (gasto, energía, líneas de código, horarios, herramientas y 14 stats más) viene en el empaque de tu figura.</p>
         </div>
       </div>
       <div className="stage" aria-hidden>
@@ -88,17 +88,29 @@ function CardSection({ stats, handle }: { stats: WrappedStats; handle: string })
   );
 }
 
-export function Results({ stats, aggregate, handle, onHandle }: Props) {
-  const info = SOURCES[stats.source];
+type Side = 'front' | 'back';
 
+function OrderPanel({ stats, aggregate, handle, onHandle }: Props) {
+  const info = SOURCES[stats.source];
+  const left = Math.max(0, EDITION_SIZE - EDITION_SOLD[stats.source]);
   return (
-    <div className="results">
-      <section>
-        <span className="label">// tu Wrapped de {info.label}</span>
-        <h2 className="h2" style={{ marginTop: 6 }}>
-          Tu handle
-        </h2>
-        <label className="handle">
+    <aside className="order-panel">
+      <div className="stock">
+        <span className="tag">EDICIÓN LIMITADA</span>
+        <span>
+          <b>{left}</b> de {EDITION_SIZE} disponibles
+        </span>
+      </div>
+      <h3>Figura + empaque con tus stats de {info.label}</h3>
+      <ul className="order-list">
+        <li>Figura de 60 × 40 mm</li>
+        <li>Empaque con tus números del año: frente y reverso como los ves aquí</li>
+        <li>Tiraje de {info.label}: {EDITION_SIZE} piezas numeradas; tu número se asigna al pagar</li>
+        <li>Envíos solo a México</li>
+      </ul>
+      <label className="order-handle">
+        <span className="label">Tu nombre en el empaque y la tarjeta</span>
+        <span className="handle">
           <span>@</span>
           <input
             value={handle}
@@ -110,41 +122,46 @@ export function Results({ stats, aggregate, handle, onHandle }: Props) {
             aria-label="Tu handle"
             onChange={(e) => onHandle(cleanHandle(e.target.value))}
           />
-        </label>
-        <p className="label" style={{ margin: '6px 0 0' }}>
-          Sale en tu tarjeta y en el empaque. Máximo {HANDLE_MAX} caracteres.
-        </p>
+        </span>
+      </label>
+      <button className="btn cta" onClick={() => onOrder(aggregate, handle)}>
+        Ordena tu figura
+      </button>
+      <p className="label" style={{ margin: 0 }}>
+        Solo mandamos tus números ya contados para imprimir el empaque, nunca tus chats.
+      </p>
+    </aside>
+  );
+}
+
+export function Results(props: Props) {
+  const { stats, handle } = props;
+  const info = SOURCES[stats.source];
+  const [side, setSide] = useState<Side>('front');
+
+  return (
+    <div className="results">
+      <section>
+        <h2 className="h2 figure-head">Tu año en {info.label} con una figura física y todas tus estadísticas personalizadas.</h2>
+        <div className="figure-row">
+          <div className="seg pack-side" role="tablist" aria-label="Lado del empaque">
+              <button role="tab" aria-selected={side === 'front'} aria-pressed={side === 'front'} onClick={() => setSide('front')}>
+                Frente
+              </button>
+              <button role="tab" aria-selected={side === 'back'} aria-pressed={side === 'back'} onClick={() => setSide('back')}>
+                Reverso
+              </button>
+          </div>
+          <div className="pack-viewer">
+            <Scaled width={PACK_SIZE.width} height={PACK_SIZE.height} className="shadow">
+              {side === 'front' ? <PackFront stats={stats} handle={handle} /> : <PackBack stats={stats} handle={handle} />}
+            </Scaled>
+          </div>
+          <OrderPanel {...props} />
+        </div>
       </section>
 
       <CardSection stats={stats} handle={handle} />
-
-      <section>
-        <span className="label">// edición física · {info.label}</span>
-        <h2 className="h2">Tu figura, con todas tus stats</h2>
-        <div className="pack-row">
-          <figure>
-            <Scaled width={PACK_SIZE.width} height={PACK_SIZE.height} className="shadow">
-              <PackFront stats={stats} handle={handle} />
-            </Scaled>
-            <figcaption>frente</figcaption>
-          </figure>
-          <figure>
-            <Scaled width={PACK_SIZE.width} height={PACK_SIZE.height} className="shadow">
-              <PackBack stats={stats} handle={handle} />
-            </Scaled>
-            <figcaption>reverso</figcaption>
-          </figure>
-        </div>
-        <div className="order" style={{ marginTop: 20 }}>
-          <div>
-            <h3>Figura impresa en 3D + empaque con tus stats de {info.label}</h3>
-            <p>Solo envíos a México. Tiraje de {EDITION_SIZE} piezas de {info.label}; tu número se asigna al pagar.</p>
-          </div>
-          <button className="btn cta" onClick={() => onOrder(aggregate, handle)}>
-            Ordena tu figura · Edición limitada de {EDITION_SIZE}
-          </button>
-        </div>
-      </section>
     </div>
   );
 }

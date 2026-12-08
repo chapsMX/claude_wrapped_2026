@@ -1,4 +1,4 @@
-/** Icon shown next to the landing title (SVG supplied by Chaps). */
+/** Claude logo next to the landing title and the header brand (SVG supplied by Chaps). */
 export function ClaudeMark({ className }: { className?: string }) {
   return (
     <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 257" preserveAspectRatio="xMidYMid" aria-hidden="true" focusable="false">

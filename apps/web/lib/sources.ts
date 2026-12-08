@@ -5,6 +5,8 @@ export type SourceInfo = {
   id: Source;
   path: `/${Source}`;
   label: string;
+  /** Name in the packaging title: "<name> Wrapped 2026". */
+  title: string;
   /** Top line of the packaging front. */
   packLine: string;
   /** What one "chat" is called on the packaging. */
@@ -18,6 +20,7 @@ export const SOURCES: Record<Source, SourceInfo> = {
     id: 'claude-ai',
     path: '/claude-ai',
     label: 'claude.ai',
+    title: 'Claude.ai',
     packLine: 'CLAUDE.AI YEARLY USAGE // 01',
     chats: 'chats',
     longest: 'chat_más_largo',
@@ -27,6 +30,7 @@ export const SOURCES: Record<Source, SourceInfo> = {
     id: 'claude-code',
     path: '/claude-code',
     label: 'Claude Code',
+    title: 'Claude Code',
     packLine: 'CLAUDE CODE YEARLY USAGE // 01',
     chats: 'sesiones',
     longest: 'sesión_más_larga',
