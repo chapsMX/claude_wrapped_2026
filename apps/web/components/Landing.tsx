@@ -1,4 +1,5 @@
 'use client';
+import { Preview } from './Preview';
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import type { Source } from '@cwrapped/core';
@@ -8,7 +9,7 @@ import { SOURCE_ORDER, SOURCES } from '@/lib/sources';
 import { ClaudeMark } from './ClaudeMark';
 import { ExportHelp } from './ExportHelp';
 
-export function Hero() {
+export function Hero({ source }: { source: Source }) {
   return (
     <section className="hero">
       <h1>
@@ -22,6 +23,7 @@ export function Hero() {
         Tu 2026 con Claude, en una tarjeta. Elige tu Wrapped de claude.ai (tus conversaciones) o de Claude Code (tus
         sesiones programando). Todo se procesa en tu dispositivo y no guardamos tus datos.
       </p>
+      <Preview source={source} />
     </section>
   );
 }
@@ -41,29 +43,35 @@ export function Tabs({ current }: { current: Source }) {
 function ClaudeAiPanel({ onPick }: { onPick: (p: Picked[]) => void }) {
   return (
     <section className="panel source-panel">
-      <span className="label">// claude.ai</span>
-      <h2 className="h2">Tus conversaciones del año en claude.ai</h2>
-      <ol className="steps">
-        <li>
-          En claude.ai ve a <b>Settings → Privacy → Export data</b> y elige <b>Custom</b>: del <b>1 de enero de 2026</b> a
-          hoy.
-        </li>
-        <li>
-          Autoriza la descarga en el correo que te llega y vuelve a dar <b>Export</b> en claude.ai.
-        </li>
-        <li>
-          Del correo <b>“Your data is ready for download”</b> baja el <b>.json</b> y suéltalo aquí. Te damos el enlace a
-          tu ZIP.
-        </li>
-      </ol>
-      <ExportHelp />
-      <Dropzone
-        onPick={onPick}
-        title="Suelta aquí el .json del correo"
-        hint="o tu conversations-000.zip · da clic para elegirlo"
-        accept=".zip,.dms,.json,application/zip,application/json"
-      />
-      <p className="privacy-note">Tus chats se leen en tu navegador y nunca se suben.</p>
+      <div className="source-cols">
+        <div className="source-main">
+          <span className="label">// claude.ai</span>
+          <h2 className="h2">Tus conversaciones del año en claude.ai</h2>
+          <ol className="steps">
+            <li>
+              En claude.ai ve a <b>Settings → Privacy → Export data</b> y elige <b>Custom</b>: del{' '}
+              <b>1 de enero de 2026</b> a hoy.
+            </li>
+            <li>
+              Autoriza la descarga en el correo que te llega y vuelve a dar <b>Export</b> en claude.ai.
+            </li>
+            <li>
+              Del correo <b>“Your data is ready for download”</b> baja el <b>.json</b> y suéltalo aquí. Te damos el
+              enlace a tu ZIP.
+            </li>
+          </ol>
+          <ExportHelp />
+        </div>
+        <div className="source-side">
+          <Dropzone
+            onPick={onPick}
+            title="Suelta aquí el .json del correo"
+            hint="o tu conversations-000.zip · da clic para elegirlo"
+            accept=".zip,.dms,.json,application/zip,application/json"
+          />
+          <p className="privacy-note">Tus chats se leen en tu navegador y nunca se suben.</p>
+        </div>
+      </div>
     </section>
   );
 }
@@ -90,58 +98,76 @@ function ClaudeCodePanel({ onPick, onError }: { onPick: (p: Picked[]) => void; o
 
   return (
     <section className="panel source-panel">
-      <span className="label">// Claude Code</span>
-      <h2 className="h2">Tus sesiones del año programando con Claude Code</h2>
-      <Dropzone
-        onPick={onPick}
-        onBrowse={() => void browse()}
-        title="Elige tu carpeta .claude"
-        hint="o arrástrala aquí · solo leemos los archivos .jsonl de la carpeta projects"
-      >
-        <button
-          type="button"
-          className="btn"
-          style={{ marginTop: 8 }}
-          onClick={(e) => {
-            e.stopPropagation();
-            void browse();
-          }}
-        >
-          Elegir mi carpeta .claude
-        </button>
-      </Dropzone>
-      <input
-        ref={fallback}
-        type="file"
-        hidden
-        onChange={(e) => {
-          if (e.target.files?.length) onPick(fromFileList(e.target.files));
-          e.target.value = '';
-        }}
-      />
-      <p className="tip">
-        <b>En Mac</b>, <code>.claude</code> es una carpeta oculta. Lo más fácil: en el selector presiona{' '}
-        <b>Cmd + Shift + G</b>, escribe <code>~/.claude</code> y da Enter. Luego confirma la carpeta en el selector.
-        <br />
-        <b>En Windows</b>: <code>C:\Users\tu_usuario\.claude</code>.
-      </p>
-      <div className="cli-block">
-        <span className="label">// con terminal</span>
-        <div className="cmd soon">
-          <span>npx cwrapped</span>
-          <span className="tag">próximamente</span>
+      <div className="source-cols">
+        <div className="source-main">
+          <span className="label">// Claude Code</span>
+          <h2 className="h2">Tus sesiones del año programando con Claude Code</h2>
+          <p className="tip">
+            <b>En Mac</b>, <code>.claude</code> es una carpeta oculta. Lo más fácil: en el selector presiona{' '}
+            <b>Cmd + Shift + G</b>, escribe <code>~/.claude</code> y da Enter. Luego confirma la carpeta en el selector.
+            <br />
+            <b>En Windows</b>: <code>C:\Users\tu_usuario\.claude</code>.
+          </p>
+          <div className="cli-block">
+            <span className="label">// con terminal</span>
+            <div className="cmd soon">
+              <span>npx cwrapped</span>
+              <span className="tag">próximamente</span>
+            </div>
+            <p className="label" style={{ margin: 0 }}>
+              Contará todo en tu compu y abrirá esta página con tus números.
+            </p>
+          </div>
         </div>
-        <p className="label" style={{ margin: 0 }}>
-          Contará todo en tu compu y abrirá esta página con tus números.
-        </p>
+        <div className="source-side">
+          <Dropzone
+            onPick={onPick}
+            onBrowse={() => void browse()}
+            title="Elige tu carpeta .claude"
+            hint="o arrástrala aquí · solo leemos los archivos .jsonl de la carpeta projects"
+          >
+            <button
+              type="button"
+              className="btn"
+              style={{ marginTop: 8 }}
+              onClick={(e) => {
+                e.stopPropagation();
+                void browse();
+              }}
+            >
+              Elegir mi carpeta .claude
+            </button>
+          </Dropzone>
+          <input
+            ref={fallback}
+            type="file"
+            hidden
+            onChange={(e) => {
+              if (e.target.files?.length) onPick(fromFileList(e.target.files));
+              e.target.value = '';
+            }}
+          />
+          <p className="privacy-note">Tu código y tus prompts no salen de tu compu.</p>
+        </div>
       </div>
-      <p className="privacy-note">Tu código y tus prompts no salen de tu compu.</p>
     </section>
   );
 }
 
-export function SourcePanel({ source, onPick, onError }: { source: Source; onPick: (p: Picked[]) => void; onError: (m: string) => void }) {
-  return source === 'claude-ai' ? <ClaudeAiPanel onPick={onPick} /> : <ClaudeCodePanel onPick={onPick} onError={onError} />;
+export function SourcePanel({
+  source,
+  onPick,
+  onError,
+}: {
+  source: Source;
+  onPick: (p: Picked[]) => void;
+  onError: (m: string) => void;
+}) {
+  return source === 'claude-ai' ? (
+    <ClaudeAiPanel onPick={onPick} />
+  ) : (
+    <ClaudeCodePanel onPick={onPick} onError={onError} />
+  );
 }
 
 const FAQ: { q: string; a: React.ReactNode }[] = [
@@ -149,9 +175,9 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     q: '¿Qué información voy a poder ver?',
     a: (
       <>
-        Las horas que Claude trabajó por ti, tus días activos, las líneas de código que escribió, lo que habría costado tu
-        año en la API, la energía estimada, tus chats o sesiones, palabras y tokens, tus horarios, las herramientas que
-        más usaste y tu arquetipo. La tarjeta gratis trae lo principal; el empaque de la figura trae todo.
+        Las horas que Claude trabajó por ti, tus días activos, las líneas de código que escribió, lo que habría costado
+        tu año en la API, la energía estimada, tus chats o sesiones, palabras y tokens, tus horarios, las herramientas
+        que más usaste y tu arquetipo. La tarjeta gratis trae lo principal; el empaque de la figura trae todo.
       </>
     ),
   },
@@ -159,8 +185,8 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     q: '¿Por qué hay dos Wrappeds?',
     a: (
       <>
-        Porque son dos servicios distintos: claude.ai guarda tus conversaciones y Claude Code tus sesiones programando, en
-        tu compu. Cada uno tiene su tarjeta, sus arquetipos y su propia edición limitada de 750 figuras.
+        Porque son dos servicios distintos: claude.ai guarda tus conversaciones y Claude Code tus sesiones programando,
+        en tu compu. Cada uno tiene su tarjeta, sus arquetipos y su propia edición limitada de 750 figuras.
       </>
     ),
   },
@@ -168,9 +194,10 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     q: '¿Es seguro usar Claude Wrapped?',
     a: (
       <>
-        Sí. Tus archivos se procesan en tu navegador y solo se cuentan números: no los subimos y no guardamos nada. Puedes
-        comprobarlo en las herramientas de desarrollador (pestaña Network) mientras procesas. Si compras la figura, solo
-        se mandan las estadísticas ya contadas para imprimir tu empaque, nunca el texto de tus chats ni tu código.
+        Sí. Tus archivos se procesan en tu navegador y solo se cuentan números: no los subimos y no guardamos nada.
+        Puedes comprobarlo en las herramientas de desarrollador (pestaña Network) mientras procesas. Si compras la
+        figura, solo se mandan las estadísticas ya contadas para imprimir tu empaque, nunca el texto de tus chats ni tu
+        código.
       </>
     ),
   },
@@ -183,8 +210,8 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     a: (
       <>
         claude.ai: Settings → Privacy → Export data, con el periodo del 1 de enero de 2026 a hoy. Autorizas por correo,
-        vuelves a exportar y del segundo correo bajas un <code>.json</code> que sueltas aquí; con él te damos el enlace a
-        tu <code>conversations-000.zip</code>. <ExportHelp label="Ver los pasos completos" /> Claude Code: no hay que
+        vuelves a exportar y del segundo correo bajas un <code>.json</code> que sueltas aquí; con él te damos el enlace
+        a tu <code>conversations-000.zip</code>. <ExportHelp label="Ver los pasos completos" /> Claude Code: no hay que
         exportar nada; tus sesiones ya están en la carpeta <code>.claude</code> de tu usuario.
       </>
     ),

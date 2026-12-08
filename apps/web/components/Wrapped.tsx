@@ -173,7 +173,7 @@ export function Wrapped({ source }: { source: Source }) {
         <span>{SITE_HOST}</span>
       </header>
 
-      {phase !== 'results' && <Hero />}
+      {phase !== 'results' && <Hero source={source} />}
       <Tabs current={source} />
 
       {error && (
