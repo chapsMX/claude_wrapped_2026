@@ -6,20 +6,21 @@
 import { createElement } from 'react';
 import type { Source } from '@cwrapped/core';
 import { PrintSheet, type PrintInfo } from '@/components/PrintSheet';
-import { EDITION_SIZE } from './site';
+import { EDITION_SIZE, padEdition } from './site';
 
 export const PRODUCT_PREFIX: Record<Source, string> = { 'claude-ai': 'cai', 'claude-code': 'cc' };
 export const PRODUCT_LABEL: Record<Source, string> = { 'claude-ai': 'CLAUDE.AI', 'claude-code': 'CLAUDE CODE' };
 
-/** cai-0042-de-750_pedido-1234.pdf */
+/** cai-042-de-750_pedido-1234.pdf */
 export function pdfFileName(source: Source, edition: number, orderNumber: string): string {
-  return `${PRODUCT_PREFIX[source]}-${String(edition).padStart(4, '0')}-de-${EDITION_SIZE}_pedido-${orderNumber}.pdf`;
+  return `${PRODUCT_PREFIX[source]}-${padEdition(edition)}-de-${EDITION_SIZE}_pedido-${orderNumber}.pdf`;
 }
 
 const FONTS =
   'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=block';
 
-async function printHtml(info: PrintInfo): Promise<string> {
+/** The print sheets as one HTML page (what Chromium turns into the PDF). */
+export async function printHtml(info: PrintInfo): Promise<string> {
   // Loaded lazily: only this server code path needs it.
   const { renderToStaticMarkup } = await import('react-dom/server');
   const body = renderToStaticMarkup(

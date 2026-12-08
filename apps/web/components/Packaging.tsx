@@ -4,8 +4,8 @@
  */
 import type { CSSProperties } from 'react';
 import type { WrappedStats } from '@cwrapped/core';
-import { days, fmtCompact, fmtHour, fmtHours, fmtInt, fmtKwh, fmtMonth, fmtSeconds, fmtShortDate, fmtTokens, fmtUsd, hourLevel, WEEKDAYS_SHORT } from '@/lib/format';
-import { EDITION_PLACEHOLDER, EDITION_SIZE, SITE_URL } from '@/lib/site';
+import { days, fmtCompact, fmtHour, fmtHours, fmtInt, fmtKwh, fmtMaxResponse, fmtMonth, fmtSeconds, fmtShortDate, fmtTokens, fmtUsd, hourLevel, WEEKDAYS_SHORT } from '@/lib/format';
+import { EDITION_PLACEHOLDER, EDITION_SIZE, padEdition, SITE_URL } from '@/lib/site';
 import { SOURCES } from '@/lib/sources';
 import { ContribGraph } from './ContribGraph';
 
@@ -37,11 +37,15 @@ const userName = (handle: string) => handle || 'tú';
 const hasExport = (s: WrappedStats) => s.source === 'claude-ai';
 
 export function PackFront({ stats, handle, edition = EDITION_PLACEHOLDER }: Props) {
+  // Same order for both services: work → volume → chats/sessions → tokens. Cost and energy
+  // go on the back as estimates ("costo a precio de API", never "gasto").
   const facts = [
-    { k: '// líneas de código', v: fmtCompact(stats.codeLines) },
-    { k: `// gasto anual · ${fmtTokens(stats.tokens.total, stats.tokens.isEstimate)} tokens`, v: fmtUsd(stats.cost.usd, stats.cost.isEstimate) },
-    { k: '// claude trabajó por ti', v: fmtHours(stats.workHours), lime: true },
-    { k: '// energía (est.)', v: fmtKwh(stats.energyKwh) },
+    { k: '// claude trabajó para ti', v: fmtHours(stats.workHours) },
+    hasExport(stats)
+      ? { k: '// palabras', v: fmtCompact(stats.words.total) }
+      : { k: '// líneas de código', v: fmtCompact(stats.codeLines) },
+    { k: `// ${SOURCES[stats.source].chats}`, v: fmtInt(stats.chats) },
+    { k: `// tokens${stats.tokens.isEstimate ? ' (est.)' : ''}`, v: fmtTokens(stats.tokens.total, stats.tokens.isEstimate), lime: true },
   ];
   return (
     <div style={{ ...sheet, backgroundImage: 'radial-gradient(#262B33 1px, transparent 1px)', backgroundSize: '12px 12px', padding: '74px 41px 41px 41px' }}>
@@ -72,7 +76,7 @@ export function PackFront({ stats, handle, edition = EDITION_PLACEHOLDER }: Prop
           <div style={{ height: 44, boxSizing: 'border-box', borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '0 12px' }}>
             <span style={{ fontWeight: 700, letterSpacing: 0.5, color: '#8A93A0', whiteSpace: 'nowrap' }}>EDICIÓN LIMITADA</span>
             <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 24, color: '#C6FF3D', whiteSpace: 'nowrap' }}>
-              {edition}/{EDITION_SIZE}
+              {edition > 0 ? padEdition(edition) : edition}/{EDITION_SIZE}
             </span>
           </div>
         </div>
@@ -128,9 +132,10 @@ export function PackBack({ stats, handle, edition = EDITION_PLACEHOLDER }: Props
   const humanPct = stats.words.total ? Math.round((stats.words.human / stats.words.total) * 100) : 50;
   const topMax = stats.tools.top[0]?.calls ?? 0;
   const info = SOURCES[stats.source];
+  // Chats/sessions are on the front and words in tokens.split, so the list opens with the two estimates.
   const list = [
-    { k: info.chats, v: fmtInt(stats.chats) },
-    { k: 'palabras', v: fmtCompact(stats.words.total) },
+    { k: 'costo_api_est', v: fmtUsd(stats.cost.usd, true) },
+    { k: 'energía_est', v: `~${fmtKwh(stats.energyKwh)}` },
     { k: 'racha_max', v: days(stats.streak) },
     { k: 'día_récord', v: fmtShortDate(stats.bestDay?.date ?? null) },
     { k: info.longest, v: `${fmtInt(stats.longestChat.messages)} msgs` },
@@ -140,11 +145,11 @@ export function PackBack({ stats, handle, edition = EDITION_PLACEHOLDER }: Props
     { k: info.first, v: fmtShortDate(stats.firstActivity) },
     { k: 'resp_típica', v: fmtSeconds(stats.typicalResponseSeconds) },
     { k: 'msgs_de_madrugada', v: fmtInt(stats.nightMessages) },
-    { k: 'resp_más_larga', v: fmtSeconds(stats.maxResponseSeconds || null) },
+    { k: 'resp_más_larga', v: fmtMaxResponse(stats) },
     hasExport(stats) ? { k: 'imágenes', v: fmtInt(stats.images) } : { k: 'subagentes', v: fmtInt(stats.tools.subagents) },
     { k: 'búsquedas_web', v: fmtInt(stats.tools.webSearches) },
   ];
-  const code = `${stats.year}-${String(stats.activeDays).padStart(3, '0')}-${String(edition).padStart(4, '0')}`;
+  const code = `${stats.year}-${String(stats.activeDays).padStart(3, '0')}-${padEdition(edition)}`;
 
   return (
     <div style={{ ...sheet, padding: '80px 41px 41px 41px' }}>
@@ -218,9 +223,11 @@ export function PackBack({ stats, handle, edition = EDITION_PLACEHOLDER }: Props
 
       <div style={{ display: 'flex', gap: 8 }}>
         <div style={{ flex: '1 1 auto', border: '1px dashed #4A5260', borderRadius: 8, padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 2, lineHeight: 1.35 }}>
-          <span style={{ color: '#FFB547', fontWeight: 700 }}>WARN</span>
-          <span style={{ color: '#B8BFC9' }}>
-            {fmtTokens(stats.tokens.total, stats.tokens.isEstimate)} tokens{stats.tokens.isEstimate ? ' (est.)' : ''} · no apto para humanos sin café
+          {/* The method note replaces the old WARN joke: as its own line it didn't fit. */}
+          <span style={{ color: '#B8BFC9', lineHeight: 1.3 }}>
+            {hasExport(stats)
+              ? 'est. = estimado: tokens por largo del texto, costo a precio de API, energía con promedio de referencia. No son datos de Anthropic.'
+              : 'est. = estimado: costo a precio de API, energía con promedio de referencia. Los tokens son reales. No son datos de Anthropic.'}
           </span>
         </div>
         <div style={{ flex: '0 0 140px', background: '#F4F5F7', borderRadius: 6, padding: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>

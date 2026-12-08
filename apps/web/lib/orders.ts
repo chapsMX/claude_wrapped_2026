@@ -10,7 +10,7 @@ import { driveConfigured, uploadToDrive } from './drive';
 import { gaServerConfigured, sendPurchase, type PurchaseItem } from './gaServer';
 import { pdfFileName, PRODUCT_LABEL, PRODUCT_PREFIX, renderOrderPdf } from './pdf';
 import { adminConfigured, annotateOrder, type EditionNote } from './shopifyAdmin';
-import { EDITION_SIZE } from './site';
+import { EDITION_SIZE, padEdition } from './site';
 import { SOURCES } from './sources';
 
 type Attr = { name: string; value: string };
@@ -135,7 +135,7 @@ export async function processPaidOrder(o: PaidOrder): Promise<void> {
     for (const key of units) {
       const u = await loadUnit(key);
       if (!u.source || !u.edition || !u.fileName) continue;
-      const n = String(u.edition).padStart(4, '0');
+      const n = padEdition(u.edition);
       notes.push({
         label: `${PRODUCT_LABEL[u.source]} ${n}/${EDITION_SIZE}`,
         tag: `${PRODUCT_PREFIX[u.source]}-${n}`,

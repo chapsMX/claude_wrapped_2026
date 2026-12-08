@@ -5,7 +5,7 @@
  */
 import type { CSSProperties } from 'react';
 import type { WrappedStats } from '@cwrapped/core';
-import { EDITION_SIZE } from '@/lib/site';
+import { EDITION_SIZE, padEdition } from '@/lib/site';
 import { PackBack, PackFront } from './Packaging';
 
 export const PRINT_SIZE = { width: 816, height: 1056 };
@@ -22,7 +22,7 @@ export type PrintInfo = {
   fileName: string;
 };
 
-const pad = (n: number) => String(n).padStart(4, '0');
+const pad = padEdition;
 
 const mark = (style: CSSProperties) => <div aria-hidden style={{ position: 'absolute', background: '#000000', ...style }} />;
 

@@ -7,6 +7,9 @@ export const EDITION_SIZE = 750;
 /** 0 while testing; real numbers (from 1) are assigned at checkout in production. */
 export const EDITION_PLACEHOLDER = 0;
 
+/** Piece number with as many digits as the run: 1 → "001" (up to 750). */
+export const padEdition = (n: number) => String(n).padStart(String(EDITION_SIZE).length, '0');
+
 export const HANDLE_MAX = 20;
 
 export function cleanHandle(raw: string): string {

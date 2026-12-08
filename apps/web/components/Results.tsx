@@ -181,7 +181,7 @@ function CardPreview({ share }: { share: CardShare }) {
         </Scaled>
       </div>
       <p className="label share-foot">
-        La tarjeta trae lo principal. Gasto, energía, horarios, herramientas y 14 stats más vienen en el empaque de tu figura.
+        La tarjeta trae lo principal. Horarios, herramientas, estimados de costo y energía y 14 stats más vienen en el empaque de tu figura.
       </p>
       <div className="stage" aria-hidden>
         <Card ref={stage} stats={stats} handle={handle} />

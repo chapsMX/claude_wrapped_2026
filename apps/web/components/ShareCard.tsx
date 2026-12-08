@@ -1,6 +1,6 @@
 import { forwardRef, type CSSProperties } from 'react';
 import type { WrappedStats } from '@cwrapped/core';
-import { fmtCompact, fmtHours, fmtInt, fmtSeconds, fmtShortDate, MONTHS_SHORT } from '@/lib/format';
+import { fmtCompact, fmtHours, fmtInt, fmtMaxResponse, fmtSeconds, fmtShortDate, MONTHS_SHORT } from '@/lib/format';
 import { SITE_HOST } from '@/lib/site';
 import { SOURCES } from '@/lib/sources';
 import { ContribGraph } from './ContribGraph';
@@ -26,7 +26,7 @@ function tiles(stats: WrappedStats) {
   return [
     { k: '// palabras', v: fmtCompact(stats.words.total), d: `tú ${fmtCompact(stats.words.human)} · Claude ${fmtCompact(stats.words.assistant)}` },
     { k: '// líneas de código', v: fmtCompact(stats.codeLines), d: 'escritas por Claude' },
-    { k: '// respuesta más larga', v: fmtSeconds(stats.maxResponseSeconds || null), d: `típica: ${fmtSeconds(stats.typicalResponseSeconds)}` },
+    { k: '// respuesta más larga', v: fmtMaxResponse(stats), d: `típica: ${fmtSeconds(stats.typicalResponseSeconds)}` },
     { k: '// día más activo', v: fmtShortDate(stats.bestDay?.date ?? null), d: `${fmtInt(msgs)} ${msgs === 1 ? 'mensaje' : 'mensajes'}` },
   ];
 }

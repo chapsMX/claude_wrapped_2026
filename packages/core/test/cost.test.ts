@@ -7,6 +7,7 @@ import {
   deriveStats,
   emptyAggregate,
   energyKwh,
+  MAX_RESPONSE_SECONDS,
   mergeAggregates,
   parseClaudeAiExport,
 } from '../src/index.ts';
@@ -80,4 +81,16 @@ test('merge: sums code lines and estimated token parts', () => {
   const m = mergeAggregates(a, b);
   assert.equal(m.codeLines, 17);
   assert.equal(m.tokens.estimatedContext, 6);
+});
+
+test('max response: capped at one hour is flagged, below it is not', async () => {
+  const { recordResponse } = await import('../src/aggregate.ts');
+  const agg = emptyAggregate(2026, 'America/Mexico_City', 'claude-ai');
+  recordResponse(agg, 1440);
+  assert.equal(deriveStats(agg).maxResponseCapped, false);
+  assert.equal(deriveStats(agg).maxResponseSeconds, 1440);
+  recordResponse(agg, 5 * 3600);
+  const s = deriveStats(agg);
+  assert.equal(s.maxResponseSeconds, MAX_RESPONSE_SECONDS);
+  assert.equal(s.maxResponseCapped, true);
 });

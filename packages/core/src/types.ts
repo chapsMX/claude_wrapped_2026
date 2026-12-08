@@ -133,6 +133,8 @@ export interface WrappedStats {
   firstActivity: string | null;
   typicalResponseSeconds: number | null;
   maxResponseSeconds: number;
+  /** The longest answer hit MAX_RESPONSE_SECONDS: the real value is "1 h or more". */
+  maxResponseCapped: boolean;
   nightMessages: number;
   files: number;
   images: number;

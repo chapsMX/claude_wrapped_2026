@@ -74,3 +74,8 @@ export function hourLevel(v: number): string {
 export function leadingBlanks(year: number): number {
   return (new Date(Date.UTC(year, 0, 1)).getUTCDay() + 6) % 7;
 }
+
+/** Longest answer: the engine caps each one at an hour, so a capped value reads "1 h+". */
+export function fmtMaxResponse(stats: { maxResponseSeconds: number; maxResponseCapped: boolean }): string {
+  return stats.maxResponseCapped ? '1 h+' : fmtSeconds(stats.maxResponseSeconds || null);
+}

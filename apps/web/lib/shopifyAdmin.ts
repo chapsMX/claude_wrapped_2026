@@ -76,7 +76,7 @@ async function admin<T>(query: string, variables: Record<string, unknown>): Prom
 }
 
 export type EditionNote = {
-  /** e.g. "CLAUDE.AI 0042/750" */
+  /** e.g. "CLAUDE.AI 042/750" */
   label: string;
   tag: string;
   fileName: string;

@@ -1,5 +1,5 @@
 export type * from './types.ts';
-export { emptyAggregate, mergeAggregates } from './aggregate.ts';
+export { emptyAggregate, mergeAggregates, MAX_RESPONSE_SECONDS } from './aggregate.ts';
 export { parseClaudeAiExport, isClaudeAiExport, type ParseOptions } from './parseClaudeAi.ts';
 export { createClaudeCodeParser, type ClaudeCodeParser } from './parseClaudeCode.ts';
 export { deriveStats, sourceOf } from './derive.ts';

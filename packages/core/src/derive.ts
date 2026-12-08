@@ -3,6 +3,7 @@ import { isoFromDayOfYear } from './time.ts';
 import { CATEGORY_LABELS, categoryTotals, subagentCount, webSearchCount } from './tools.ts';
 import { pickArchetype } from './archetypes.ts';
 import { apiCostUsd, energyKwh } from './cost.ts';
+import { MAX_RESPONSE_SECONDS } from './aggregate.ts';
 
 function bucketSeconds(key: string): number {
   return key.startsWith('m') ? Number(key.slice(1)) * 60 : Number(key);
@@ -121,6 +122,7 @@ export function deriveStats(agg: Aggregate): WrappedStats {
     firstActivity: agg.firstActivity,
     typicalResponseSeconds: medianFromHistogram(agg.responseHistogram),
     maxResponseSeconds: Math.round(agg.maxResponseSeconds),
+    maxResponseCapped: agg.maxResponseSeconds >= MAX_RESPONSE_SECONDS,
     nightMessages: agg.nightMessages,
     files: agg.files,
     images: agg.images,
