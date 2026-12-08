@@ -34,8 +34,11 @@ if (cc) {
 }
 if (!parts.length) throw new Error('Pasa --zip y/o --cc');
 
+const full = args.includes('--full');
 for (const agg of parts) {
-  const { daily, hourWeekday, ...rest } = deriveStats(agg);
-  console.log(JSON.stringify(rest, null, 2));
+  const stats = deriveStats(agg);
+  const { daily, hourWeekday, ...rest } = stats;
+  // --full incluye daily y hourWeekday (solo conteos), útil para renders de muestra.
+  console.log(JSON.stringify(full ? stats : rest, null, full ? 0 : 2));
   console.log('daily sum', daily.reduce((a, b) => a + b, 0), '· tool names', Object.keys(agg.toolCalls).length);
 }
