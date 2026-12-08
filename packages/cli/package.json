@@ -1,0 +1,24 @@
+{
+  "name": "claude-code-wrapped-2026",
+  "version": "1.0.0",
+  "description": "Tu Claude Code Wrapped 2026: cuenta tus sesiones en tu compu y abre tu Wrapped en antwrapped.com. Tus chats nunca salen de tu compu. No afiliado a Anthropic.",
+  "keywords": ["claude-code", "wrapped", "2026", "stats"],
+  "homepage": "https://www.antwrapped.com",
+  "license": "UNLICENSED",
+  "type": "module",
+  "bin": {
+    "claude-code-wrapped-2026": "dist/cli.mjs"
+  },
+  "files": ["dist"],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "@cwrapped/core": "*",
+    "esbuild": "^0.28.0"
+  }
+}

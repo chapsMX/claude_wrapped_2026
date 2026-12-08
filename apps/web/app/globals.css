@@ -197,7 +197,10 @@ code { font-family: var(--mono); }
 .tip { margin: 0; font-size: 13px; color: var(--soft); border-left: 2px solid var(--lime); padding-left: 10px; }
 .tip b, .tip code { color: var(--text); }
 .cli-block { display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed var(--line); padding-top: 12px; }
-.cmd.soon { opacity: 0.7; }
+.cmd > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.cmd-copy { flex: none; font: inherit; font-size: 12px; color: var(--lime); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+.cmd-copy:hover { border-color: var(--lime); }
+@media (max-width: 480px) { .cli-block .cmd { font-size: 13px; padding: 10px 12px; flex-wrap: wrap; } .cli-block .cmd > span:first-child { white-space: nowrap; } }
 .howto li { margin-bottom: 10px; line-height: 1.5; }
 .dates { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .dates > span { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; color: var(--muted); }

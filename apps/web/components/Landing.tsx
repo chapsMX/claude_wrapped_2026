@@ -1,6 +1,6 @@
 'use client';
 import { Preview } from './Preview';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { Source } from '@cwrapped/core';
 import { Dropzone } from './Dropzone';
@@ -9,6 +9,37 @@ import { SOURCE_ORDER, SOURCES } from '@/lib/sources';
 import { ClaudeMark } from './ClaudeMark';
 import { ExportHelp } from './ExportHelp';
 import { sourceParam, track } from '@/lib/analytics';
+
+const CLI_COMMAND = 'npx claude-code-wrapped-2026';
+
+/** The terminal command with a copy button. If the clipboard is blocked, selects the text instead. */
+function CliCommand() {
+  const [copied, setCopied] = useState(false);
+  const textRef = useRef<HTMLSpanElement>(null);
+  const copy = async () => {
+    track('cli_command_copied');
+    try {
+      await navigator.clipboard.writeText(CLI_COMMAND);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      const el = textRef.current;
+      if (!el) return;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+    }
+  };
+  return (
+    <div className="cmd">
+      <span ref={textRef}>{CLI_COMMAND}</span>
+      <button type="button" className="cmd-copy" onClick={copy} aria-label="Copiar comando">
+        {copied ? 'copiado' : 'copiar'}
+      </button>
+    </div>
+  );
+}
 
 export function Hero({ source }: { source: Source }) {
   return (
@@ -125,12 +156,9 @@ function ClaudeCodePanel({ onPick, onError }: { onPick: (p: Picked[]) => void; o
           </p>
           <div className="cli-block">
             <span className="label">// con terminal</span>
-            <div className="cmd soon">
-              <span>npx cwrapped</span>
-              <span className="tag">próximamente</span>
-            </div>
+            <CliCommand />
             <p className="label" style={{ margin: 0 }}>
-              Contará todo en tu compu y abrirá esta página con tus números.
+              Cuenta todo en tu compu y abre esta página con tus números.
             </p>
           </div>
         </div>
