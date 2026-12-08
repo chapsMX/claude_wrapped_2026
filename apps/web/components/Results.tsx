@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { Aggregate, WrappedStats } from '@cwrapped/core';
-import { canCopyImage, copyPng, downloadPng } from '@/lib/exportImage';
+import { canCopyImage, copyPng, downloadPng, render } from '@/lib/exportImage';
+import { canShareImage, networkUrl, shareText, shareUrl, type Network } from '@/lib/share';
 import { cleanHandle, EDITION_SIZE, HANDLE_MAX, YEAR } from '@/lib/site';
 import { startCheckout } from '@/lib/checkout';
 import type { Edition } from '@/lib/shopify';
@@ -21,16 +22,54 @@ type Props = {
   edition: Edition | null;
 };
 
-function CardSection({ stats, handle }: { stats: WrappedStats; handle: string }) {
-  const [format, setFormat] = useState<CardFormat>('story');
+const NETWORKS: [Network, string][] = [
+  ['x', 'X'],
+  ['facebook', 'Facebook'],
+  ['linkedin', 'LinkedIn'],
+  ['whatsapp', 'WhatsApp'],
+];
+
+/** Share card state, shared by the actions (next to the order panel) and the preview below. */
+function useCardShare(stats: WrappedStats, handle: string) {
+  const [format, setFormat] = useState<CardFormat>('x');
   const [busy, setBusy] = useState<'download' | 'copy' | null>(null);
   const [note, setNote] = useState('');
   const [copyOk, setCopyOk] = useState(false);
+  const [touch, setTouch] = useState(false);
+  const [nativeOk, setNativeOk] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
+  const xStage = useRef<HTMLDivElement>(null);
+  const xPng = useRef<Blob | null>(null);
   const size = CARD_SIZE[format];
   const Card = format === 'story' ? StoryCard : XCard;
 
-  useEffect(() => setCopyOk(canCopyImage()), []);
+  useEffect(() => {
+    setCopyOk(canCopyImage());
+    setTouch(window.matchMedia('(pointer: coarse)').matches);
+  }, []);
+
+  // The X image is rendered ahead of time, so the click can attach or copy it without
+  // waiting (browsers only allow sharing, copying and new tabs right on the click).
+  useEffect(() => {
+    xPng.current = null;
+    let live = true;
+    const t = setTimeout(async () => {
+      const node = xStage.current;
+      if (!node) return;
+      try {
+        const blob = await render(node, CARD_SIZE.x.width, CARD_SIZE.x.height);
+        if (!live) return;
+        xPng.current = blob;
+        setNativeOk(canShareImage(new File([blob], 'card.png', { type: 'image/png' })));
+      } catch {
+        /* the click renders it then */
+      }
+    }, 800);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [stats, handle]);
 
   const pick = (f: CardFormat) => {
     if (f === format) return;
@@ -59,39 +98,94 @@ function CardSection({ stats, handle }: { stats: WrappedStats; handle: string })
     }
   }
 
+  /** Phone share sheet: the card attached, plus the text and link; the person picks the app. */
+  function shareNative() {
+    const blob = xPng.current;
+    if (!blob) return;
+    const file = new File([blob], `claude-wrapped-2026-${stats.source}.png`, { type: 'image/png' });
+    setNote('');
+    navigator
+      .share({ files: [file], text: `${shareText(stats)} ${shareUrl(stats, 'native')}` })
+      .then(() => track('card_shared', { source: sourceParam(stats.source), network: 'native' }))
+      .catch(() => {
+        /* closed the sheet */
+      });
+  }
+
+  /** The link opens the network (new tab). On desktop X also gets the card copied, to paste in the post. */
+  function shareLink(network: Network) {
+    track('card_shared', { source: sourceParam(stats.source), network });
+    setNote('');
+    if (network !== 'x' || touch || !canCopyImage()) return;
+    const png = xPng.current ?? render(xStage.current!, CARD_SIZE.x.width, CARD_SIZE.x.height);
+    navigator.clipboard
+      .write([new ClipboardItem({ 'image/png': png })])
+      .then(() => setNote('Tu tarjeta quedó copiada: pégala en el post de X.'))
+      .catch(() => setNote('No se pudo copiar la imagen. Descárgala y adjúntala en tu post.'));
+  }
+
+  return { stats, handle, format, pick, busy, run, note, copyOk, touch, nativeOk, shareNative, shareLink, stage, xStage, size, Card };
+}
+
+type CardShare = ReturnType<typeof useCardShare>;
+
+function ShareBox({ share }: { share: CardShare }) {
+  const { stats, format, pick, busy, run, note, copyOk, touch, nativeOk, shareNative, shareLink } = share;
+  return (
+    <section className="share-box" aria-label="Comparte tu tarjeta">
+      <div className="share-head">
+        <h3>Comparte tu tarjeta</h3>
+        <span className="label">gratis</span>
+      </div>
+      <div className="seg" role="group" aria-label="Formato">
+        <button aria-pressed={format === 'x'} onClick={() => pick('x')}>
+          X 1200×675
+        </button>
+        <button aria-pressed={format === 'story'} onClick={() => pick('story')}>
+          Historias 1080×1920
+        </button>
+      </div>
+      {nativeOk && (
+        <button className="btn" onClick={shareNative}>
+          Compartir con imagen
+        </button>
+      )}
+      <div className="share-links" aria-label="Compartir en">
+        {NETWORKS.map(([id, name]) => (
+          <a key={id} className="btn ghost" href={networkUrl(stats, id)} target="_blank" rel="noopener noreferrer" onClick={() => shareLink(id)}>
+            {name}
+          </a>
+        ))}
+        <button className="btn ghost" disabled={!!busy} onClick={() => void run('download')}>
+          {busy === 'download' ? 'Generando…' : 'Descargar'}
+        </button>
+        {copyOk && (
+          <button className="btn ghost" disabled={!!busy} onClick={() => void run('copy')}>
+            {busy === 'copy' ? 'Copiando…' : 'Copiar imagen'}
+          </button>
+        )}
+      </div>
+      {note ? <p>{note}</p> : !touch && <p>En X, la tarjeta se copia sola: pégala con ⌘V / Ctrl+V.</p>}
+    </section>
+  );
+}
+
+function CardPreview({ share }: { share: CardShare }) {
+  const { stats, handle, format, stage, xStage, size, Card } = share;
   return (
     <section className="share-extra">
-      <span className="label">// extra · gratis</span>
-      <h2 className="h3">Comparte tu tarjeta</h2>
-      <div className="card-row">
-        <div className={format === 'story' ? 'story-frame' : undefined}>
-          <Scaled width={size.width} height={size.height} className="shadow">
-            <Card stats={stats} handle={handle} />
-          </Scaled>
-        </div>
-        <div className="card-actions">
-          <div className="seg" role="group" aria-label="Formato">
-            <button aria-pressed={format === 'story'} onClick={() => pick('story')}>
-              Historias 1080×1920
-            </button>
-            <button aria-pressed={format === 'x'} onClick={() => pick('x')}>
-              X 1200×675
-            </button>
-          </div>
-          <button className="btn ghost" disabled={!!busy} onClick={() => void run('download')}>
-            {busy === 'download' ? 'Generando…' : 'Descargar PNG'}
-          </button>
-          {copyOk && (
-            <button className="btn ghost" disabled={!!busy} onClick={() => void run('copy')}>
-              {busy === 'copy' ? 'Copiando…' : 'Copiar imagen'}
-            </button>
-          )}
-          {note && <p>{note}</p>}
-          <p>La tarjeta trae lo principal. Todo lo demás (gasto, energía, líneas de código, horarios, herramientas y 14 stats más) viene en el empaque de tu figura.</p>
-        </div>
+      <span className="label">// tu tarjeta para compartir</span>
+      <div className={format === 'story' ? 'story-frame' : 'x-frame'}>
+        <Scaled width={size.width} height={size.height} className="shadow">
+          <Card stats={stats} handle={handle} />
+        </Scaled>
       </div>
+      <p className="label share-foot">
+        La tarjeta trae lo principal. Gasto, energía, horarios, herramientas y 14 stats más vienen en el empaque de tu figura.
+      </p>
       <div className="stage" aria-hidden>
         <Card ref={stage} stats={stats} handle={handle} />
+        <XCard ref={xStage} stats={stats} handle={handle} />
       </div>
     </section>
   );
@@ -152,16 +246,11 @@ function OrderPanel({ stats, aggregate, handle, onHandle, edition }: Props) {
           )}
         </span>
       </div>
-      <h3>Figura + empaque con tus stats de {info.label}</h3>
+      <h3>Figura + empaque con tus stats</h3>
       {edition && <p className="price">{fmtMxn(edition.price)}</p>}
-      <ul className="order-list">
-        <li>Figura de 60 × 40 mm</li>
-        <li>Empaque con tus números del año: frente y reverso como los ves aquí</li>
-        <li>Tiraje de {info.label}: {EDITION_SIZE} piezas numeradas; tu número se asigna al pagar</li>
-        <li>Envíos solo a México</li>
-      </ul>
+      <p className="order-specs">Figura 60 × 40 mm · pieza numerada · envíos a México</p>
       <label className="order-handle">
-        <span className="label">Tu nombre en el empaque y la tarjeta</span>
+        <span className="label">Nombre en el empaque</span>
         <span className="handle">
           <span>@</span>
           <input
@@ -181,7 +270,14 @@ function OrderPanel({ stats, aggregate, handle, onHandle, edition }: Props) {
         </span>
       </label>
       <button className="btn cta" disabled={busy || soldOut} onClick={() => void order()}>
-        {soldOut ? 'Agotado' : busy ? 'Abriendo la tienda…' : 'Ordena tu figura'}
+        {soldOut ? (
+          'Agotado'
+        ) : (
+          <span className="cta-text">
+            {busy ? 'Abriendo la tienda…' : 'Ordena tu figura'}
+            <small>Pago vía Shopify</small>
+          </span>
+        )}
       </button>
       {note && (
         <p className="order-note" role="alert">
@@ -189,7 +285,7 @@ function OrderPanel({ stats, aggregate, handle, onHandle, edition }: Props) {
         </p>
       )}
       <p className="label" style={{ margin: 0 }}>
-        Solo mandamos tus números ya contados para imprimir el empaque, nunca tus chats. El pago es en Shopify.
+        Solo mandamos tus números para imprimir, nunca tus chats.
       </p>
     </aside>
   );
@@ -199,6 +295,7 @@ export function Results(props: Props) {
   const { stats, handle } = props;
   const info = SOURCES[stats.source];
   const [side, setSide] = useState<Side>('front');
+  const share = useCardShare(stats, handle);
   const viewer = useRef<HTMLDivElement>(null);
 
   // packaging_preview_viewed: once, when the pack is at least half on screen.
@@ -232,15 +329,18 @@ export function Results(props: Props) {
               </button>
           </div>
           <div className="pack-viewer" ref={viewer}>
-            <Scaled width={PACK_SIZE.width} height={PACK_SIZE.height} className="shadow">
+            <Scaled width={PACK_SIZE.width} height={PACK_SIZE.height} className="shadow" pullUp={56}>
               {side === 'front' ? <PackFront stats={stats} handle={handle} /> : <PackBack stats={stats} handle={handle} />}
             </Scaled>
           </div>
-          <OrderPanel {...props} />
+          <div className="order-col">
+            <OrderPanel {...props} />
+            <ShareBox share={share} />
+          </div>
         </div>
       </section>
 
-      <CardSection stats={stats} handle={handle} />
+      <CardPreview share={share} />
     </div>
   );
 }

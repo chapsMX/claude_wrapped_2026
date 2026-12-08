@@ -2,7 +2,7 @@ import { getFontEmbedCSS, toBlob } from 'html-to-image';
 
 let fontCSS: Promise<string> | null = null;
 
-async function render(node: HTMLElement, width: number, height: number): Promise<Blob> {
+export async function render(node: HTMLElement, width: number, height: number): Promise<Blob> {
   await document.fonts.ready;
   fontCSS ??= getFontEmbedCSS(node);
   const opts = {

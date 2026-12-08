@@ -90,9 +90,8 @@ code { font-family: var(--mono); }
 .seg button { background: transparent; color: var(--muted); border: 0; padding: 8px 14px; cursor: pointer; font-size: 13px; }
 .seg button[aria-pressed='true'] { background: var(--lime); color: var(--bg); font-weight: 700; }
 
-.card-row { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; align-items: start; }
-.card-actions { display: flex; flex-direction: column; gap: 10px; }
-.card-actions p { margin: 0; font-size: 13px; color: var(--muted); }
+.share-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.share-links .btn { text-decoration: none; }
 .preview-frame { display: flex; justify-content: center; }
 .story-frame { max-width: 380px; margin: 0 auto; width: 100%; }
 
@@ -146,9 +145,10 @@ code { font-family: var(--mono); }
 
 /* Results: the figure first, the free card as an extra */
 .figure-row { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 12px 32px; align-items: start; }
-.figure-row .pack-side { grid-column: 1; grid-row: 1; justify-self: center; }
+/* The tabs sit on the pack's blank top band (Scaled pullUp). */
+.figure-row .pack-side { grid-column: 1; grid-row: 1; justify-self: center; position: relative; z-index: 1; background: var(--bg); }
 .figure-row .pack-viewer { grid-column: 1; grid-row: 2; }
-.figure-row .order-panel { grid-column: 2; grid-row: 2; }
+.figure-row .order-col { grid-column: 2; grid-row: 2; }
 .page.compact { gap: 20px; padding-top: 20px; }
 .lime-rule { margin-left: calc(-1 * clamp(16px, 3vw, 40px)); margin-right: calc(-1 * clamp(16px, 3vw, 40px)); }
 .h2.figure-head { margin: 0 0 16px; font-size: clamp(22px, 2.6vw, 30px); line-height: 1.2; }
@@ -156,22 +156,30 @@ code { font-family: var(--mono); }
 .stock b { color: var(--lime); font-family: var(--display); font-size: 20px; }
 .pack-viewer { display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%; max-width: 820px; margin: 0 auto; }
 .pack-viewer > div:last-child { width: 100%; }
-.order-panel { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 14px; border: 1px solid var(--lime); background: rgba(198, 255, 61, 0.05); border-radius: 14px; padding: 22px; }
+.order-col { display: flex; flex-direction: column; gap: 16px; }
+.order-panel { display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--lime); background: rgba(198, 255, 61, 0.05); border-radius: 14px; padding: 22px; }
 .order-panel h3 { margin: 0; font-family: var(--display); font-size: 24px; line-height: 1.15; color: var(--text); letter-spacing: -0.02em; }
 .order-panel .price { margin: -6px 0 0; font-family: var(--display); font-weight: 700; font-size: 28px; color: var(--lime); }
 .order-note { margin: 0; color: var(--warn); font-size: 13px; }
-.order-list { margin: 0; padding-left: 18px; color: var(--soft); font-size: 14px; display: flex; flex-direction: column; gap: 6px; }
+.order-specs { margin: -4px 0 0; color: var(--soft); font-size: 13px; }
+.cta-text { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.cta-text small { font-weight: 400; font-size: 12px; opacity: 0.75; }
+.share-box { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); background: var(--panel); border-radius: 14px; padding: 18px 22px; }
+.share-box p { margin: 0; font-size: 12px; color: var(--muted); }
+.share-box .seg { display: grid; grid-template-columns: 1fr 1fr; }
+.share-head { display: flex; align-items: baseline; justify-content: space-between; }
+.share-head h3 { margin: 0; font-family: var(--display); font-size: 18px; color: var(--text); }
+.x-frame { max-width: 820px; margin: 0 auto; width: 100%; }
+.share-foot { text-align: center; margin: 0; }
 .order-handle { display: flex; flex-direction: column; gap: 6px; }
 .order-handle .handle { max-width: none; }
 .order-panel .btn.cta { width: 100%; }
-.share-extra { border-top: 1px dashed var(--line); padding-top: 28px; }
+.share-extra { border-top: 1px dashed var(--line); padding-top: 28px; display: flex; flex-direction: column; gap: 16px; }
 .h3 { margin: 4px 0 14px; font-family: var(--display); font-size: 20px; font-weight: 700; color: var(--text); }
 .share-extra .story-frame { max-width: 300px; }
 @media (max-width: 820px) {
   .figure-row { grid-template-columns: minmax(0, 1fr); }
-  .figure-row .order-panel { grid-column: 1; grid-row: 3; }
-  .order-panel { position: static; }
-  .card-row { grid-template-columns: 1fr; }
+  .figure-row .order-col { grid-column: 1; grid-row: 3; }
   .pack-row { grid-template-columns: 1fr; max-width: 420px; margin: 0 auto; width: 100%; }
   .lime-rule { margin-top: 16px; margin-bottom: 16px; }
   .topbar > span:last-child { display: none; }

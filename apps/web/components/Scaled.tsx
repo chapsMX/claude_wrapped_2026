@@ -2,7 +2,20 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
 /** Shows a fixed-size design scaled down to the available width. */
-export function Scaled({ width, height, children, className }: { width: number; height: number; children: React.ReactNode; className?: string }) {
+/** pullUp: design pixels to move it up over what's above it (e.g. tabs over a blank top band). */
+export function Scaled({
+  width,
+  height,
+  children,
+  className,
+  pullUp = 0,
+}: {
+  width: number;
+  height: number;
+  children: React.ReactNode;
+  className?: string;
+  pullUp?: number;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
 
@@ -17,7 +30,7 @@ export function Scaled({ width, height, children, className }: { width: number; 
   }, [width]);
 
   return (
-    <div ref={box} className={className} style={{ width: '100%' }}>
+    <div ref={box} className={className} style={{ width: '100%', marginTop: pullUp ? -pullUp * scale : undefined }}>
       <div style={{ width: width * scale, height: height * scale, overflow: 'hidden', margin: '0 auto' }}>
         <div style={{ width, height, transform: `scale(${scale})`, transformOrigin: 'top left' }}>{children}</div>
       </div>

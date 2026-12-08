@@ -81,6 +81,8 @@ export type EventParams = {
   card_format_selected: { source: SourceParam; format: CardFormatParam };
   card_downloaded: { source: SourceParam; format: CardFormatParam };
   card_copied: { source: SourceParam; format: CardFormatParam };
+  /** native: phone share sheet with the image attached; the others: that network's share link. */
+  card_shared: { source: SourceParam; network: 'native' | 'x' | 'facebook' | 'linkedin' | 'whatsapp' };
   packaging_preview_viewed: { source: SourceParam };
   // Sale (GA4 recommended ecommerce events, gtag format: top-level params)
   begin_checkout: Ecommerce;
@@ -103,7 +105,7 @@ function send(event: string, params: Record<string, unknown>): void {
 }
 
 /** Events also sent to Vercel (custom events count toward its quota, so only these). */
-const VERCEL_EVENTS = new Set<EventName>(['wrapped_generated', 'data_rejected', 'card_downloaded', 'begin_checkout']);
+const VERCEL_EVENTS = new Set<EventName>(['wrapped_generated', 'data_rejected', 'card_downloaded', 'card_shared', 'begin_checkout']);
 
 function toVercel(event: EventName, params: Record<string, unknown>): void {
   if (!VERCEL_EVENTS.has(event)) return;
