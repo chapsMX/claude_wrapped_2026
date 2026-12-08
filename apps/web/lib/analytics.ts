@@ -1,14 +1,46 @@
 import type { Source } from '@cwrapped/core';
+import { track as vercelTrack } from '@vercel/analytics';
 
 /**
- * Analytics events, pushed to GTM's dataLayer (GA4 is configured inside GTM).
+ * Analytics: GA4 directly with gtag.js (no Tag Manager).
  *
  * Privacy rule: no event carries Wrapped data. No numbers (chats, hours, tokens,
  * streak…), no archetype, no handle, no file names, no free text, never the #d=
- * fragment. Only the categorical flow parameters typed below.
+ * fragment. Only the categorical flow parameters typed below. Page views are sent
+ * by our code (send_page_view: false) with page_location stripped of its hash.
+ *
+ * The key events also go to Vercel Web Analytics as custom events (same params,
+ * flattened: Vercel only takes strings and numbers, no lists).
  */
 
-export const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || '';
+export const GA_ID = process.env.NEXT_PUBLIC_GA_ID || '';
+const GA_DEBUG = process.env.NEXT_PUBLIC_GA_DEBUG === '1';
+
+/** gtag's standard bootstrap. Idempotent: the layout's inline script and track() can both call it. */
+export const GA_INIT_SCRIPT = GA_ID
+  ? `if(!window.__cwGa){window.__cwGa=1;window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments);};gtag('js',new Date());gtag('config',${JSON.stringify(GA_ID)},{send_page_view:false});}`
+  : '';
+
+type Gtag = (...args: unknown[]) => void;
+type GaWindow = Window & { __cwGa?: number; dataLayer?: unknown[]; gtag?: Gtag };
+
+/** Sets up the gtag queue if gtag.js hasn't yet; calls made now are sent once it loads. */
+function gtag(): Gtag | null {
+  if (typeof window === 'undefined' || !GA_ID) return null;
+  const w = window as GaWindow;
+  if (!w.__cwGa) {
+    w.__cwGa = 1;
+    w.dataLayer = w.dataLayer || [];
+    // gtag.js reads `arguments` objects from the queue, not arrays.
+    w.gtag = function () {
+      // eslint-disable-next-line prefer-rest-params
+      w.dataLayer!.push(arguments);
+    };
+    w.gtag('js', new Date());
+    w.gtag('config', GA_ID, { send_page_view: false });
+  }
+  return w.gtag ?? null;
+}
 
 export type SourceParam = 'claude_ai' | 'claude_code';
 
@@ -50,7 +82,7 @@ export type EventParams = {
   card_downloaded: { source: SourceParam; format: CardFormatParam };
   card_copied: { source: SourceParam; format: CardFormatParam };
   packaging_preview_viewed: { source: SourceParam };
-  // Sale (GA4 recommended ecommerce events)
+  // Sale (GA4 recommended ecommerce events, gtag format: top-level params)
   begin_checkout: Ecommerce;
   /** Not sent from this site: payment happens in Shopify's checkout (step 6). Type only. */
   purchase: Ecommerce & { transaction_id: string };
@@ -58,27 +90,46 @@ export type EventParams = {
 
 export type EventName = keyof EventParams;
 
-const ECOMMERCE = new Set<EventName>(['begin_checkout', 'purchase']);
-
 type Args<E extends EventName> = EventParams[E] extends Record<string, never> ? [] : [params: EventParams[E]];
+
+function send(event: string, params: Record<string, unknown>): void {
+  if (typeof window === 'undefined') return;
+  const g = gtag();
+  if (!g) {
+    console.debug('[analytics]', event, params);
+    return;
+  }
+  g('event', event, GA_DEBUG ? { ...params, debug_mode: true } : params);
+}
+
+/** Events also sent to Vercel (custom events count toward its quota, so only these). */
+const VERCEL_EVENTS = new Set<EventName>(['wrapped_generated', 'data_rejected', 'card_downloaded', 'begin_checkout']);
+
+function toVercel(event: EventName, params: Record<string, unknown>): void {
+  if (!VERCEL_EVENTS.has(event)) return;
+  const flat: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(params)) {
+    if (typeof v === 'string' || typeof v === 'number') flat[k] = v;
+  }
+  // begin_checkout: keep which figure it was, without the items list.
+  const items = params.items as { item_id?: string }[] | undefined;
+  if (items?.[0]?.item_id) flat.item_id = items[0].item_id;
+  vercelTrack(event, flat);
+}
 
 /** The only way to send an analytics event. Safe during SSR. */
 export function track<E extends EventName>(event: E, ...args: Args<E>): void {
   if (typeof window === 'undefined') return;
   const params = (args[0] ?? {}) as Record<string, unknown>;
-  if (!GTM_ID) {
-    console.debug('[analytics]', event, params);
-    return;
-  }
-  const w = window as unknown as { dataLayer?: unknown[] };
-  w.dataLayer = w.dataLayer || [];
-  if (ECOMMERCE.has(event)) {
-    // GTM's "Send Ecommerce data" reads the `ecommerce` key; clear the previous one first.
-    w.dataLayer.push({ ecommerce: null });
-    w.dataLayer.push({ event, ecommerce: params });
-  } else {
-    w.dataLayer.push({ event, ...params });
-  }
+  send(event, params);
+  toVercel(event, params);
+}
+
+/** page_view without the URL fragment (the CLI's #d= never reaches Google). */
+export function trackPageView(): void {
+  if (typeof window === 'undefined') return;
+  const { origin, pathname, search } = window.location;
+  send('page_view', { page_location: origin + pathname + search, page_title: document.title });
 }
 
 /** Fires an event only once per browser session (e.g. handle_entered). */

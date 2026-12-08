@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { decodeAggregate, deriveStats, payloadFromHash, type Aggregate, type Source } from '@cwrapped/core';
 import { ProcessError, processInputs, type Progress } from '@/lib/processFile';
 import { sourceParam, track, trackOncePerSession } from '@/lib/analytics';
-import { takeCliHash } from '@/lib/cliHash';
+import { stashCurrentHash, takeCliHash } from '@/lib/cliHash';
 import { sortInputs, type ExportLink, type Picked } from '@/lib/inputs';
 import { clearWrapped, loadWrapped, saveWrapped } from '@/lib/store';
 import { SITE_HOST, YEAR } from '@/lib/site';
@@ -109,7 +109,7 @@ export function Wrapped({ source }: { source: Source }) {
     };
     void ingest();
     const onHash = () => {
-      if (payloadFromHash(window.location.hash)) void ingest();
+      if (stashCurrentHash()) void ingest();
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);

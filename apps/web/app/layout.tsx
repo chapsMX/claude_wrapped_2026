@@ -2,8 +2,9 @@ import type { Metadata, Viewport } from 'next';
 import { JetBrains_Mono, Space_Grotesk } from 'next/font/google';
 import { BASE_URL, DESCRIPTION, HOME_TITLE, KEYWORDS, LONG_DESCRIPTION, SITE_NAME } from '@/lib/seo';
 import Script from 'next/script';
-import { GoogleTagManager } from '@next/third-parties/google';
-import { GTM_ID } from '@/lib/analytics';
+import { GA_ID, GA_INIT_SCRIPT } from '@/lib/analytics';
+import { PageViews } from '@/components/PageViews';
+import { VercelAnalytics } from '@/components/VercelAnalytics';
 import { HASH_STASH_SCRIPT } from '@/lib/cliHash';
 import './globals.css';
 
@@ -55,11 +56,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="es-MX" className={`${mono.variable} ${display.variable}`}>
       <body>
         {children}
-        {/* Before anything else (GTM included): move the CLI's #d= payload out of the URL. */}
+        {/* Before anything else (GA included): move the CLI's #d= payload out of the URL. */}
         <Script id="cw-hash" strategy="beforeInteractive">
           {HASH_STASH_SCRIPT}
         </Script>
-        {GTM_ID && <GoogleTagManager gtmId={GTM_ID} />}
+        {GA_ID && (
+          <>
+            <Script id="ga-init" strategy="afterInteractive">
+              {GA_INIT_SCRIPT}
+            </Script>
+            <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} strategy="afterInteractive" />
+          </>
+        )}
+        <PageViews />
+        <VercelAnalytics />
       </body>
     </html>
   );

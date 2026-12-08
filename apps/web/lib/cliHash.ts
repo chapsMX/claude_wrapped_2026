@@ -1,7 +1,7 @@
 /**
  * The CLI opens the site with its stats in the URL fragment (#d=…). That fragment
  * must never reach analytics, so an inline script takes it out of the URL before
- * GTM loads and keeps it in memory for the page to read once.
+ * GA loads and keeps it in memory for the page to read once.
  */
 const KEY = '__cwHash';
 
@@ -16,4 +16,13 @@ export function takeCliHash(): string {
     return stashed;
   }
   return window.location.hash;
+}
+
+/** For a #d= that arrives on an already-open page: take it out of the URL right away and keep it for takeCliHash(). */
+export function stashCurrentHash(): boolean {
+  const h = window.location.hash;
+  if (!h || !new URLSearchParams(h.slice(1)).get('d')) return false;
+  (window as unknown as Record<string, string>)[KEY] = h;
+  history.replaceState(history.state, '', window.location.pathname + window.location.search);
+  return true;
 }
