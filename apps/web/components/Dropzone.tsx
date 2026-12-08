@@ -13,7 +13,7 @@ type Props = {
   children?: ReactNode;
 };
 
-/** Drop target that also opens a picker on click. Dropped folders are walked. */
+/** aqui echamos los archivos para subirlos */
 export function Dropzone({ onPick, title, hint, accept, onBrowse, children }: Props) {
   const files = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
