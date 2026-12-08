@@ -96,7 +96,7 @@ function ClaudeCodePanel({ onPick, onError }: { onPick: (p: Picked[]) => void; o
         onPick={onPick}
         onBrowse={() => void browse()}
         title="Elige tu carpeta .claude"
-        hint="o arrástrala aquí · solo leemos los .jsonl de projects/"
+        hint="o arrástrala aquí · solo leemos los archivos .jsonl de la carpeta projects"
       >
         <button
           type="button"
@@ -120,8 +120,10 @@ function ClaudeCodePanel({ onPick, onError }: { onPick: (p: Picked[]) => void; o
         }}
       />
       <p className="tip">
-        En Mac, <code>.claude</code> es una carpeta oculta: en el selector presiona <b>Cmd + Shift + .</b> para verla. Está
-        en tu carpeta de usuario. En Windows: <code>C:\Users\tu_usuario\.claude</code>.
+        <b>En Mac</b>, <code>.claude</code> es una carpeta oculta. Lo más fácil: en el selector presiona{' '}
+        <b>Cmd + Shift + G</b>, escribe <code>~/.claude</code> y da Enter. Luego confirma la carpeta en el selector.
+        <br />
+        <b>En Windows</b>: <code>C:\Users\tu_usuario\.claude</code>.
       </p>
       <div className="cli-block">
         <span className="label">// con terminal</span>
