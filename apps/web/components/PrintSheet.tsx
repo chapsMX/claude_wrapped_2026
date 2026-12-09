@@ -57,7 +57,7 @@ export function PrintSheet({ side, info }: { side: 'front' | 'back'; info: Print
       }}
     >
       <div style={{ position: 'absolute', left: 113, top: 120, width: 590, height: 816 }}>
-        {side === 'front' ? <PackFront stats={stats} handle={handle} edition={edition} /> : <PackBack stats={stats} handle={handle} edition={edition} />}
+        {side === 'front' ? <PackFront stats={stats} handle={handle} edition={edition} print /> : <PackBack stats={stats} handle={handle} edition={edition} print />}
       </div>
       <CropMarks />
       <div style={{ position: 'absolute', left: 48, right: 48, top: 40, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', color: '#111111' }}>

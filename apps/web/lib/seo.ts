@@ -10,6 +10,12 @@ export const DESCRIPTION =
   'Tu resumen anual con Claude: horas de trabajo, palabras, líneas de código, tokens y tu arquetipo. Gratis, privado y procesado en tu navegador.';
 export const LONG_DESCRIPTION =
   'Claude Wrapped es el resumen anual personalizado de tu trabajo y conversaciones con Claude. Mira de forma gráfica tus horas de trabajo, palabras, líneas de código, tokens y más.';
+/**
+ * Version of the share image. Raise it whenever the OG/Twitter image design changes:
+ * X and LinkedIn cache the image by URL, so a new ?v= makes them fetch the new one.
+ */
+export const OG_VERSION = 2;
+
 export const OG_ALT = 'Claude Wrapped 2026: tu año con Claude';
 
 export const KEYWORDS = [
@@ -48,13 +54,13 @@ export function pageMetadata(path: string, title: string | null, description: st
       url: path,
       title: full,
       description,
-      images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: OG_ALT, type: 'image/png' }],
+      images: [{ url: `/opengraph-image?v=${OG_VERSION}`, width: 1200, height: 630, alt: OG_ALT, type: 'image/png' }],
     },
     twitter: {
       card: 'summary_large_image',
       title: full,
       description,
-      images: [{ url: '/twitter-image', width: 1200, height: 630, alt: OG_ALT, type: 'image/png' }],
+      images: [{ url: `/twitter-image?v=${OG_VERSION}`, width: 1200, height: 630, alt: OG_ALT, type: 'image/png' }],
       // TODO: creator: '@…' cuando Chaps pase su @ de X.
     },
   };

@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { Aggregate, WrappedStats } from '@cwrapped/core';
 import { canCopyImage, copyPng, downloadPng, render } from '@/lib/exportImage';
@@ -394,6 +395,9 @@ function OrderPanel({ stats, aggregate, handle, onHandle, edition }: Props) {
           )}
           <p className="label" style={{ margin: 0 }}>
             Solo mandamos tus números para imprimir, nunca tus chats.
+          </p>
+          <p className="label order-legal">
+            Al ordenar aceptas los <Link href="/terminos">términos y condiciones</Link> y el <Link href="/privacidad">aviso de privacidad</Link>.
           </p>
         </>
       )}
