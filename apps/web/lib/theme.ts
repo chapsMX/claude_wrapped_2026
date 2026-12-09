@@ -43,6 +43,8 @@ export interface Theme {
   /** Site only: small accent-colored text (links, tabs) dark enough for AA; error text; tints; shadows. */
   accentText: string;
   warn: string;
+  /** Analysis terminal: the ✗ on a failed step. */
+  fail: string;
   accentTint: string;
   accentTintStrong: string;
   shadow: string;
@@ -70,6 +72,7 @@ export const themes: Record<ThemeName, Theme> = {
     dots: null,
     accentText: '#A9481A',
     warn: '#B3261E',
+    fail: '#A9481A',
     accentTint: 'rgba(217,96,31,0.06)',
     accentTintStrong: 'rgba(217,96,31,0.10)',
     shadow: 'rgba(74,51,36,0.18)',
@@ -94,6 +97,7 @@ export const themes: Record<ThemeName, Theme> = {
     dots: '#262B33',
     accentText: '#C6FF3D',
     warn: '#FFB547',
+    fail: '#FF6B5B',
     accentTint: 'rgba(198,255,61,0.05)',
     accentTintStrong: 'rgba(198,255,61,0.08)',
     shadow: 'rgba(0,0,0,0.5)',
@@ -123,6 +127,7 @@ export function cssVars(t: Theme = T): Record<string, string> {
     '--dashed': t.euroslot,
     '--dot': t.dots ?? 'transparent',
     '--warn': t.warn,
+    '--fail': t.fail,
     '--accent-tint': t.accentTint,
     '--accent-tint-strong': t.accentTintStrong,
     '--shadow': t.shadow,

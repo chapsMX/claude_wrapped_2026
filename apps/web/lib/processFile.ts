@@ -1,5 +1,5 @@
 import type { Aggregate, Source } from '@cwrapped/core';
-import type { WorkerRequest, WorkerResponse } from './zip.worker';
+import type { WorkerPhase, WorkerRequest, WorkerResponse } from './zip.worker';
 import { YEAR } from './site';
 import type { RejectReason } from './analytics';
 
@@ -13,20 +13,22 @@ export class ProcessError extends Error {
   }
 }
 
-export type Progress = { phase: 'unzip' | 'parse' | 'code'; ratio: number };
+/** What the worker reports while it works: a step it reached, or how much it has read. */
+export type WorkerEvent = { phase: WorkerPhase } | { ratio: number };
 
 export function userTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 }
 
 /** Processes one source's files in a Web Worker so the page never freezes. */
-export function processInputs(source: Source, files: File[], onProgress: (p: Progress) => void): Promise<Aggregate> {
+export function processInputs(source: Source, files: File[], onEvent: (e: WorkerEvent) => void): Promise<Aggregate> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./zip.worker.ts', import.meta.url), { type: 'module' });
     const done = () => worker.terminate();
     worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
       const m = e.data;
-      if (m.type === 'progress') onProgress({ phase: m.phase, ratio: m.ratio });
+      if (m.type === 'phase') onEvent({ phase: m.phase });
+      else if (m.type === 'progress') onEvent({ ratio: m.ratio });
       else if (m.type === 'done') {
         done();
         resolve(m.aggregate);

@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { decodeAggregate, deriveStats, payloadFromHash, type Aggregate, type Source } from '@cwrapped/core';
-import { ProcessError, processInputs, type Progress } from '@/lib/processFile';
+import { decodeAggregate, deriveStats, payloadFromHash, type Aggregate, type Source, type WrappedStats } from '@cwrapped/core';
+import { ProcessError, processInputs } from '@/lib/processFile';
+import type { LoaderPhase } from '@/lib/loaderMessages';
 import { sourceParam, track, trackOncePerSession } from '@/lib/analytics';
 import { stashCurrentHash, takeCliHash } from '@/lib/cliHash';
 import { sortInputs, type ExportLink, type Picked } from '@/lib/inputs';
@@ -13,27 +14,23 @@ import { SOURCES } from '@/lib/sources';
 import { Faq, Hero, SourcePanel, Tabs } from './Landing';
 import { Results } from './Results';
 import { ClaudeMark } from './ClaudeMark';
+import { AnalysisTerminal, type TerminalError } from './AnalysisTerminal';
 import type { Edition } from '@/lib/shopify';
 
 type Phase = 'boot' | 'landing' | 'processing' | 'results';
 
-function ProgressView({ progress, what }: { progress: Progress | null; what: string }) {
-  const parsing = progress?.phase === 'parse';
-  const pct = Math.round((progress?.ratio ?? 0) * 100);
-  const title = parsing ? 'Contando tus chats…' : progress?.phase === 'code' ? 'Leyendo tus sesiones de Claude Code…' : `Abriendo ${what}…`;
-  return (
-    <section className="panel progress" aria-live="polite">
-      <span className="label">// procesando en tu navegador</span>
-      <h2 className="h2" style={{ margin: 0 }}>
-        {title}
-      </h2>
-      <div className={`bar${parsing ? ' indeterminate' : ''}`}>
-        <div style={{ width: `${pct}%` }} />
-      </div>
-      <span className="label">{parsing ? 'Ya casi.' : `${pct}%`} Nada sale de tu compu.</span>
-    </section>
-  );
-}
+/** State of the analysis terminal while it is open. */
+type Loader = {
+  /** Bumped on each run so the terminal starts over. */
+  run: number;
+  fromCli: boolean;
+  reached: LoaderPhase;
+  ratio: number;
+  stats: WrappedStats | null;
+  error: TerminalError | null;
+  /** Where "Intentar de nuevo" goes. */
+  back: Phase;
+};
 
 /** Shown after dropping the export email's JSON: one direct link per conversations file. */
 function ExportLinks({ links, onClose }: { links: ExportLink[]; onClose: () => void }) {
@@ -72,8 +69,7 @@ export function Wrapped({ source, edition }: { source: Source; edition: Edition 
   const info = SOURCES[source];
   const [phase, setPhase] = useState<Phase>('boot');
   const [aggregate, setAggregate] = useState<Aggregate | null>(null);
-  const [progress, setProgress] = useState<Progress | null>(null);
-  const [what, setWhat] = useState('');
+  const [loader, setLoader] = useState<Loader | null>(null);
   const [error, setError] = useState('');
   const [links, setLinks] = useState<ExportLink[]>([]);
   const [handle, setHandle] = useState('');
@@ -85,6 +81,7 @@ export function Wrapped({ source, edition }: { source: Source; edition: Edition 
     const ingest = async () => {
       let current = loadWrapped(source);
       const payload = payloadFromHash(takeCliHash());
+      let opened = false;
       if (payload) {
         try {
           const agg = await decodeAggregate(payload);
@@ -98,17 +95,29 @@ export function Wrapped({ source, edition }: { source: Source; edition: Edition 
           saveWrapped(agg);
           current = agg;
           setError('');
+          // Already computed by the CLI: the terminal plays with the stats ready.
+          setLoader({ run: Date.now(), fromCli: true, reached: 'aggregated', ratio: 1, stats: deriveStats(agg), error: null, back: 'results' });
           track('cli_payload_loaded', { source: sourceParam(source) });
           track('wrapped_generated', { source: sourceParam(source), entry: 'cli' });
         } catch (err) {
-          setError(err instanceof Error ? err.message : 'El enlace no es válido.');
+          setError('');
+          setLoader({
+            run: Date.now(),
+            fromCli: true,
+            reached: 'reading',
+            ratio: 0,
+            stats: null,
+            error: { reason: 'invalid_payload', detail: err instanceof Error ? err.message : 'El enlace no es válido.' },
+            back: current ? 'results' : 'landing',
+          });
           track('data_rejected', { source: sourceParam(source), reason: 'invalid_payload' });
         }
+        opened = true;
         // Drop the fragment so it isn't kept in history or shared by accident.
         history.replaceState(null, '', window.location.pathname + window.location.search);
       }
       setAggregate(current);
-      setPhase((p) => (p === 'processing' ? p : current ? 'results' : 'landing'));
+      setPhase((p) => (opened || p === 'processing' ? 'processing' : current ? 'results' : 'landing'));
     };
     void ingest();
     const onHash = () => {
@@ -149,20 +158,23 @@ export function Wrapped({ source, edition }: { source: Source; edition: Edition 
 
       const back: Phase = aggregate ? 'results' : 'landing';
       setLinks([]);
-      setWhat(source === 'claude-ai' ? 'tu export de claude.ai' : `${files.length} ${files.length === 1 ? 'sesión' : 'sesiones'} de Claude Code`);
-      setProgress(null);
+      setLoader({ run: Date.now(), fromCli: false, reached: 'reading', ratio: 0, stats: null, error: null, back });
       setPhase('processing');
       window.scrollTo({ top: 0 });
       try {
-        const agg = await processInputs(source, files, setProgress);
+        const agg = await processInputs(source, files, (ev) =>
+          setLoader((l) => (l ? ('phase' in ev ? { ...l, reached: ev.phase } : { ...l, ratio: ev.ratio }) : l)),
+        );
         saveWrapped(agg);
         setAggregate(agg);
-        setPhase('results');
+        // The result shows when the terminal finishes (or is skipped).
+        setLoader((l) => (l ? { ...l, reached: 'aggregated', stats: deriveStats(agg) } : l));
         track('wrapped_generated', { source: sp, entry: source === 'claude-ai' ? 'zip' : 'folder' });
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'No pudimos procesar tus archivos.');
-        track('data_rejected', { source: sp, reason: err instanceof ProcessError ? err.reason : 'parse_error' });
-        setPhase(back);
+        const reason = err instanceof ProcessError ? err.reason : 'parse_error';
+        const detail = err instanceof Error ? err.message : undefined;
+        setLoader((l) => (l ? { ...l, error: { reason, detail } } : l));
+        track('data_rejected', { source: sp, reason });
       }
     },
     [source, sp, aggregate],
@@ -172,6 +184,11 @@ export function Wrapped({ source, edition }: { source: Source; edition: Edition 
     setHandle(h);
     // Only that a handle was typed, once per session; never its value.
     if (h) trackOncePerSession(`handle:${source}`, 'handle_entered', { source: sp });
+  };
+
+  const closeLoader = (next: Phase) => {
+    setLoader(null);
+    setPhase(next);
   };
 
   const reset = () => {
@@ -204,7 +221,20 @@ export function Wrapped({ source, edition }: { source: Source; edition: Edition 
       {links.length > 0 && phase !== 'processing' && <ExportLinks links={links} onClose={() => setLinks([])} />}
 
       {phase === 'landing' && <SourcePanel source={source} onPick={onPick} onError={setError} />}
-      {phase === 'processing' && <ProgressView progress={progress} what={what} />}
+      {phase === 'processing' && loader && (
+        <AnalysisTerminal
+          key={loader.run}
+          source={source}
+          fromCli={loader.fromCli}
+          reached={loader.reached}
+          ratio={loader.ratio}
+          stats={loader.stats}
+          error={loader.error}
+          onDone={() => closeLoader('results')}
+          onSkip={() => track('loader_skipped', { source: sp })}
+          onRetry={() => closeLoader(loader.back)}
+        />
+      )}
       {phase === 'results' && stats && aggregate && (
         <Results stats={stats} aggregate={aggregate} handle={handle} onHandle={onHandle} edition={edition} />
       )}

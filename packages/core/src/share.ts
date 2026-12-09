@@ -44,11 +44,11 @@ const isCounts = (v: unknown): boolean =>
 /** Structural check: the payload comes from a URL, so treat it as untrusted. */
 function assertAggregate(v: unknown): asserts v is Aggregate {
   const bad = (what: string): never => {
-    throw new Error(`Los datos del enlace están incompletos (${what}). Vuelve a correr npx cwrapped.`);
+    throw new Error(`Los datos del enlace están incompletos (${what}). Vuelve a correr npx claude-code-wrapped-2026.`);
   };
   if (!v || typeof v !== 'object') bad('formato');
   const a = v as Record<string, unknown>;
-  if (a.schema !== 1) throw new Error('Este enlace es de otra versión de Claude Wrapped. Vuelve a correr npx cwrapped.');
+  if (a.schema !== 1) throw new Error('Este enlace es de otra versión de Claude Wrapped. Vuelve a correr npx claude-code-wrapped-2026.');
   if (a.year !== SHARE_YEAR) throw new Error(`Este enlace es de ${String(a.year)}; Claude Wrapped solo cuenta ${SHARE_YEAR}.`);
   if (typeof a.timeZone !== 'string') bad('zona horaria');
   if (!Array.isArray(a.sources) || !a.sources.every((s) => s === 'claude-ai' || s === 'claude-code')) bad('fuentes');
@@ -73,7 +73,7 @@ export async function decodeAggregate(payload: string): Promise<Aggregate> {
     const bytes = await pipe(fromBase64Url(payload.trim()), new DecompressionStream('deflate-raw'));
     parsed = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
-    throw new Error('El enlace está dañado o incompleto. Copia la URL completa que abrió npx cwrapped.');
+    throw new Error('El enlace está dañado o incompleto. Copia la URL completa que abrió npx claude-code-wrapped-2026.');
   }
   assertAggregate(parsed);
   return parsed;
