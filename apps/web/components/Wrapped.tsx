@@ -6,6 +6,7 @@ import { sourceParam, track, trackOncePerSession } from '@/lib/analytics';
 import { stashCurrentHash, takeCliHash } from '@/lib/cliHash';
 import { sortInputs, type ExportLink, type Picked } from '@/lib/inputs';
 import { clearWrapped, loadWrapped, saveWrapped } from '@/lib/store';
+import { clearPurchases } from '@/lib/purchase';
 import { SITE_HOST, YEAR } from '@/lib/site';
 import { SOURCES } from '@/lib/sources';
 import { Faq, Hero, SourcePanel, Tabs } from './Landing';
@@ -174,6 +175,7 @@ export function Wrapped({ source, edition }: { source: Source; edition: Edition 
 
   const reset = () => {
     clearWrapped(source);
+    clearPurchases(source);
     setAggregate(null);
     setHandle('');
     setError('');

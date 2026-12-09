@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { Aggregate, WrappedStats } from '@cwrapped/core';
 import { canCopyImage, copyPng, downloadPng, render } from '@/lib/exportImage';
 import { canShareImage, networkUrl, shareText, shareUrl, type Network } from '@/lib/share';
-import { cleanHandle, EDITION_SIZE, HANDLE_MAX, YEAR } from '@/lib/site';
+import { cleanHandle, EDITION_SIZE, HANDLE_MAX, padEdition, YEAR } from '@/lib/site';
 import { startCheckout } from '@/lib/checkout';
+import { fetchPurchase, markPaid, newPurchaseRef, paidPurchase, pendingPurchases, rememberCheckout, type PurchaseEntry } from '@/lib/purchase';
 import type { Edition } from '@/lib/shopify';
 import { sourceParam, track } from '@/lib/analytics';
 import { CARD_SIZE, StoryCard, XCard, type CardFormat } from './ShareCard';
@@ -213,12 +214,92 @@ function CardPreview({ share }: { share: CardShare }) {
 
 type Side = 'front' | 'back';
 
+/**
+ * The paid purchase of this Wrapped started in this browser, if any. Checks the pending
+ * ones on load and whenever the tab comes back (e.g. from Shopify's thank-you page);
+ * right after a checkout it keeps asking for a few minutes, since the paid-order
+ * webhook can take a moment.
+ */
+function usePurchase(source: WrappedStats['source']): PurchaseEntry | null {
+  const [paid, setPaid] = useState<PurchaseEntry | null>(null);
+  useEffect(() => {
+    const known = paidPurchase(source);
+    if (known) {
+      setPaid(known);
+      return;
+    }
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let tries = 0;
+    const check = async () => {
+      clearTimeout(timer);
+      const pending = pendingPurchases(source);
+      for (const e of pending) {
+        const pieces = await fetchPurchase(e.ref);
+        if (stopped) return;
+        if (pieces) {
+          setPaid(markPaid(source, e.ref, pieces));
+          return;
+        }
+      }
+      const recent = pending.some((e) => Date.now() - e.at < 2 * 3600 * 1000);
+      if (recent && tries++ < 60) timer = setTimeout(() => void check(), 5000);
+    };
+    const again = () => {
+      if (document.visibilityState !== 'visible') return;
+      tries = 0;
+      void check();
+    };
+    void check();
+    document.addEventListener('visibilitychange', again);
+    window.addEventListener('pageshow', again);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', again);
+      window.removeEventListener('pageshow', again);
+    };
+  }, [source]);
+  return paid;
+}
+
+function Thanks({ purchase, source, onAnother }: { purchase: PurchaseEntry; source: WrappedStats['source']; onAnother: () => void }) {
+  const numbers = (purchase.pieces ?? []).filter((p) => p.source === source).map((p) => `${padEdition(p.edition)}/${EDITION_SIZE}`);
+  return (
+    <div className="thanks" role="status">
+      <h3>¡Gracias por tu compra!</h3>
+      <p>
+        {numbers.length > 1 ? 'Tus piezas son la ' : 'Tu pieza es la '}
+        {numbers.map((n, i) => (
+          <span key={n}>
+            {i > 0 && (i === numbers.length - 1 ? ' y la ' : ', ')}
+            <b>{n}</b>
+          </span>
+        ))}{' '}
+        de la edición de {SOURCES[source].label}.
+      </p>
+      <p className="thanks-small">Ya te llegó la confirmación por correo, y ahí mismo te avisamos cuando salga tu figura.</p>
+      <button type="button" className="link-btn" onClick={onAnother}>
+        Pedir otra figura
+      </button>
+    </div>
+  );
+}
+
 function OrderPanel({ stats, aggregate, handle, onHandle, edition }: Props) {
   const info = SOURCES[stats.source];
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const soldOut = edition ? !edition.forSale : false;
+  const purchase = usePurchase(stats.source);
+  const [another, setAnother] = useState(false);
+
+  // Back from a paid checkout: the card gets the handle printed on the pack.
+  useEffect(() => {
+    if (purchase?.handle && !handle) onHandle(purchase.handle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [purchase]);
 
   async function order() {
     if (busy || soldOut) return;
@@ -244,7 +325,9 @@ function OrderPanel({ stats, aggregate, handle, onHandle, edition }: Props) {
       });
     }
     try {
-      const checkoutUrl = await startCheckout(stats.source, handle, aggregate);
+      const ref = newPurchaseRef();
+      const checkoutUrl = await startCheckout(stats.source, handle, aggregate, ref);
+      rememberCheckout(stats.source, ref, handle);
       window.location.assign(checkoutUrl);
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No pudimos abrir la tienda. Intenta de nuevo.');
@@ -266,48 +349,54 @@ function OrderPanel({ stats, aggregate, handle, onHandle, edition }: Props) {
           )}
         </span>
       </div>
-      <h3>Figura + empaque con tus stats</h3>
-      {edition && <p className="price">{fmtMxn(edition.price)}</p>}
-      <p className="order-specs">Figura 60 × 40 mm · pieza numerada · envíos a México</p>
-      <label className="order-handle">
-        <span className="label">Nombre en el empaque</span>
-        <span className="handle">
-          <span>@</span>
-          <input
-            ref={input}
-            id={HANDLE_INPUT_ID}
-            value={handle}
-            maxLength={HANDLE_MAX}
-            placeholder="tu_handle"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            aria-label="Tu handle"
-            onChange={(e) => {
-              onHandle(cleanHandle(e.target.value));
-              if (note) setNote('');
-            }}
-          />
-        </span>
-      </label>
-      <button className="btn cta" disabled={busy || soldOut} onClick={() => void order()}>
-        {soldOut ? (
-          'Agotado'
-        ) : (
-          <span className="cta-text">
-            {busy ? 'Abriendo la tienda…' : 'Ordena tu figura'}
-            <small>Pago vía Shopify</small>
-          </span>
-        )}
-      </button>
-      {note && (
-        <p className="order-note" role="alert">
-          {note}
-        </p>
+      {purchase && !another ? (
+        <Thanks purchase={purchase} source={stats.source} onAnother={() => setAnother(true)} />
+      ) : (
+        <>
+          <h3>Figura + empaque con tus stats</h3>
+          {edition && <p className="price">{fmtMxn(edition.price)}</p>}
+          <p className="order-specs">Figura 60 × 40 mm · pieza numerada · envíos a México</p>
+          <label className="order-handle">
+            <span className="label">Nombre en el empaque</span>
+            <span className="handle">
+              <span>@</span>
+              <input
+                ref={input}
+                id={HANDLE_INPUT_ID}
+                value={handle}
+                maxLength={HANDLE_MAX}
+                placeholder="tu_handle"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                aria-label="Tu handle"
+                onChange={(e) => {
+                  onHandle(cleanHandle(e.target.value));
+                  if (note) setNote('');
+                }}
+              />
+            </span>
+          </label>
+          <button className="btn cta" disabled={busy || soldOut} onClick={() => void order()}>
+            {soldOut ? (
+              'Agotado'
+            ) : (
+              <span className="cta-text">
+                {busy ? 'Abriendo la tienda…' : 'Ordena tu figura'}
+                <small>Pago vía Shopify</small>
+              </span>
+            )}
+          </button>
+          {note && (
+            <p className="order-note" role="alert">
+              {note}
+            </p>
+          )}
+          <p className="label" style={{ margin: 0 }}>
+            Solo mandamos tus números para imprimir, nunca tus chats.
+          </p>
+        </>
       )}
-      <p className="label" style={{ margin: 0 }}>
-        Solo mandamos tus números para imprimir, nunca tus chats.
-      </p>
     </aside>
   );
 }
