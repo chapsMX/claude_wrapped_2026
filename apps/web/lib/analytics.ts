@@ -77,6 +77,8 @@ export type EventParams = {
   data_rejected: { source: SourceParam; reason: RejectReason };
   // Wrapped
   wrapped_generated: { source: SourceParam; entry: 'zip' | 'folder' | 'cli' };
+  /** "Saltar" or Esc on the analysis terminal. Category only, never a number. */
+  loader_skipped: { source: SourceParam };
   handle_entered: { source: SourceParam };
   card_format_selected: { source: SourceParam; format: CardFormatParam };
   card_downloaded: { source: SourceParam; format: CardFormatParam };

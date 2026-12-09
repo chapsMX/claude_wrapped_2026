@@ -9,8 +9,12 @@ import type { RejectReason } from './analytics';
 import { createClaudeCodeParser, parseClaudeAiExport, type Aggregate, type Source } from '@cwrapped/core';
 
 export type WorkerRequest = { source: Source; files: File[]; year: number; timeZone: string };
+/** Steps the worker goes through, in order. `derived` (deriveStats) happens on the page. */
+export type WorkerPhase = 'reading' | 'parsing' | 'aggregated';
 export type WorkerResponse =
-  | { type: 'progress'; phase: 'unzip' | 'parse' | 'code'; ratio: number }
+  | { type: 'phase'; phase: WorkerPhase }
+  /** Share of the input bytes read (0–1), throttled. */
+  | { type: 'progress'; ratio: number }
   | { type: 'done'; aggregate: Aggregate }
   | { type: 'error'; message: string; reason: RejectReason };
 
@@ -32,12 +36,12 @@ const TARGET = /(^|\/)conversations\.json$/i;
 function progressTracker(total: number) {
   let done = 0;
   let last = 0;
-  return (phase: 'unzip' | 'parse' | 'code', bytes: number) => {
+  return (bytes: number) => {
     done += bytes;
     const now = performance.now();
     if (now - last > 80) {
       last = now;
-      post({ type: 'progress', phase, ratio: total ? Math.min(1, done / total) : 0 });
+      post({ type: 'progress', ratio: total ? Math.min(1, done / total) : 0 });
     }
   };
 }
@@ -81,10 +85,10 @@ async function extractConversations(file: File, tick: ReturnType<typeof progress
       throw new UserError(`${file.name} no es un ZIP válido. Vuelve a descargarlo.`);
     }
     if (failure) throw new UserError(`${file.name} está dañado. Vuelve a descargarlo.`);
-    tick('unzip', value.length);
+    tick(value.length);
     if (finished) {
       void reader.cancel();
-      tick('unzip', file.size - read);
+      tick(file.size - read);
       break;
     }
   }
@@ -114,9 +118,9 @@ async function readClaudeAi(files: File[], year: number, timeZone: string, tick:
     let bytes: Uint8Array;
     if (/\.json$/i.test(file.name)) {
       bytes = new Uint8Array(await file.arrayBuffer());
-      tick('unzip', file.size);
+      tick(file.size);
     } else bytes = await extractConversations(file, tick);
-    post({ type: 'progress', phase: 'parse', ratio: 0 });
+    post({ type: 'phase', phase: 'parsing' });
 
     let data: unknown;
     try {
@@ -136,6 +140,7 @@ async function readClaudeAi(files: File[], year: number, timeZone: string, tick:
 
 async function readClaudeCode(files: File[], year: number, timeZone: string, tick: ReturnType<typeof progressTracker>): Promise<Aggregate> {
   const parser = createClaudeCodeParser({ year, timeZone });
+  let parsing = false;
   for (const file of files) {
     const reader = file.stream().pipeThrough(new TextDecoderStream()).getReader();
     let buf = '';
@@ -145,7 +150,12 @@ async function readClaudeCode(files: File[], year: number, timeZone: string, tic
       const lines = (buf + value).split('\n');
       buf = lines.pop() ?? '';
       for (const line of lines) parser.addLine(line);
-      tick('code', value.length);
+      if (!parsing) {
+        // Logs are read and parsed line by line, so parsing starts with the first chunk.
+        parsing = true;
+        post({ type: 'phase', phase: 'parsing' });
+      }
+      tick(value.length);
     }
     if (buf) parser.addLine(buf);
   }
@@ -155,6 +165,7 @@ async function readClaudeCode(files: File[], year: number, timeZone: string, tic
 self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
   const { source, files, year, timeZone } = e.data;
   const tick = progressTracker(files.reduce((a, f) => a + f.size, 0));
+  post({ type: 'phase', phase: 'reading' });
 
   try {
     if (source === 'claude-ai') {
@@ -162,10 +173,12 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
       if (aggregate.messagesHuman === 0) {
         throw new UserError(`Tu export de claude.ai no tiene mensajes de ${year}. Si acabas de pedirlo, revisa que sea de tu cuenta actual.`, 'no_2026_data');
       }
+      post({ type: 'phase', phase: 'aggregated' });
       post({ type: 'done', aggregate });
     } else {
       const aggregate = await readClaudeCode(files, year, timeZone, tick);
       if (aggregate.messagesHuman === 0) throw new UserError(`Tu carpeta de Claude Code no tiene sesiones de ${year}.`, 'no_2026_data');
+      post({ type: 'phase', phase: 'aggregated' });
       post({ type: 'done', aggregate });
     }
   } catch (err) {
