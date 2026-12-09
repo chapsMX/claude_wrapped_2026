@@ -84,6 +84,7 @@ export type EventParams = {
   /** native: phone share sheet with the image attached; the others: that network's share link. */
   card_shared: { source: SourceParam; network: 'native' | 'x' | 'facebook' | 'linkedin' | 'whatsapp' };
   packaging_preview_viewed: { source: SourceParam };
+  product_photo_opened: { source: SourceParam; photo: 'empaque' | 'ficha' | 'librero' | 'pared' };
   // Sale (GA4 recommended ecommerce events, gtag format: top-level params)
   begin_checkout: Ecommerce;
   /** Not sent from this site: payment happens in Shopify's checkout (step 6). Type only. */

@@ -260,3 +260,26 @@ code { font-family: var(--mono); }
 .legal th { color: var(--ink); font-weight: 700; background: var(--accent-tint); }
 .legal tr:last-child td { border-bottom: 0; }
 @media (max-width: 600px) { .legal { font-size: 14px; } .legal table { font-size: 13px; min-width: 520px; } }
+
+/* Product photos in the order panel */
+.gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.gallery-thumb { padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); cursor: zoom-in; aspect-ratio: 1; transition: border-color .15s, transform .15s; }
+.gallery-thumb:hover, .gallery-thumb:focus-visible { border-color: var(--accent); transform: translateY(-1px); }
+.gallery-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gallery-viewer { padding: 0; border: 0; background: transparent; max-width: min(92vw, 1100px); max-height: 92vh; overflow: visible; }
+.gallery-viewer::backdrop { background: var(--backdrop, rgba(43, 33, 24, .72)); }
+.gallery-viewer figure { position: relative; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.gallery-viewer figure > img { display: block; max-width: 100%; max-height: calc(92vh - 56px); width: auto; height: auto; margin: 0 auto; border-radius: 12px; background: var(--panel); box-shadow: var(--shadow); }
+.gallery-viewer figcaption { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--cream, #FFF7EE); font-size: 13px; text-align: center; }
+.gallery-nav, .gallery-close { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px; width: 36px; height: 36px; font-size: 18px; line-height: 1; cursor: pointer; flex: 0 0 auto; }
+.gallery-nav:hover, .gallery-close:hover { border-color: var(--accent); color: var(--accent-text); }
+.gallery-close { position: absolute; top: -14px; right: -14px; box-shadow: var(--shadow); }
+@media (max-width: 600px) { .gallery-close { top: 8px; right: 8px; } }
+.gallery-viewer figcaption span { background: var(--brown); color: var(--cream, #FFF7EE); padding: 6px 12px; border-radius: 999px; line-height: 1.35; }
+
+/* Order panel: one-line title (12.66 em of Space Grotesk 700), "+ Envío" next to the price, shorter button */
+.order-panel { container-type: inline-size; }
+.order-panel h3.order-title { white-space: nowrap; font-size: min(24px, calc(100cqi / 12.9)); }
+.order-panel .price-ship { font-size: 16px; font-weight: 500; color: var(--soft); letter-spacing: 0; }
+.order-panel .btn.cta { padding-top: 9px; padding-bottom: 9px; }
+@media (max-width: 600px) { .order-handle input::placeholder { font-size: 13px; } }
