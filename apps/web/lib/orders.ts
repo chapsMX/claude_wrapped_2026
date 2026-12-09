@@ -5,7 +5,8 @@
  */
 import { get, put } from '@vercel/blob';
 import { decodeAggregate, deriveStats, type Source } from '@cwrapped/core';
-import { assignEdition, editionsConfigured, loadUnit, runOnce, saveUnit } from './editions';
+import { assignEdition, editionsConfigured, loadUnit, runOnce, savePurchase, saveUnit } from './editions';
+import { isPurchaseRef, PURCHASE_REF_ATTR, type PurchasePiece } from './purchaseRef';
 import { driveConfigured, uploadToDrive } from './drive';
 import { gaServerConfigured, sendPurchase, type PurchaseItem } from './gaServer';
 import { pdfFileName, PRODUCT_LABEL, PRODUCT_PREFIX, renderOrderPdf } from './pdf';
@@ -45,7 +46,7 @@ function buyerName(o: PaidOrder): string {
 const blobOn = () => !!process.env.BLOB_READ_WRITE_TOKEN || !!process.env.BLOB_STORE_ID;
 
 /** One printed piece: a unit of a Wrapped line. */
-async function processUnit(o: PaidOrder, orderNumber: string, payload: string, handle: string, unitKey: string): Promise<Source | null> {
+async function processUnit(o: PaidOrder, orderNumber: string, payload: string, handle: string, unitKey: string): Promise<PurchasePiece | null> {
   let stats;
   try {
     stats = deriveStats(await decodeAggregate(payload));
@@ -89,7 +90,7 @@ async function processUnit(o: PaidOrder, orderNumber: string, payload: string, h
     log('drive_not_configured', { order: o.id });
   }
 
-  return source;
+  return { source, edition };
 }
 
 /**
@@ -105,6 +106,7 @@ export async function processPaidOrder(o: PaidOrder): Promise<void> {
   if (!editionsConfigured()) throw new Error('Redis no está configurado: no se pueden numerar las piezas.');
   const orderNumber = String(o.order_number ?? o.name.replace(/^#/, ''));
   const units: string[] = [];
+  const pieces: PurchasePiece[] = [];
   const items: PurchaseItem[] = [];
 
   for (const line of lines) {
@@ -113,10 +115,11 @@ export async function processPaidOrder(o: PaidOrder): Promise<void> {
     let source: Source | null = null;
     for (let u = 0; u < Math.max(1, line.quantity); u++) {
       const unitKey = `${o.id}:${line.id}:${u}`;
-      const s = await processUnit(o, orderNumber, payload, handle, unitKey);
-      if (s) {
+      const piece = await processUnit(o, orderNumber, payload, handle, unitKey);
+      if (piece) {
         units.push(unitKey);
-        source = s;
+        pieces.push(piece);
+        source = piece.source;
       }
     }
     if (source) {
@@ -129,7 +132,14 @@ export async function processPaidOrder(o: PaidOrder): Promise<void> {
     }
   }
 
-  // 3. Number and PDF locations on the Shopify order (safe to repeat).
+  // 3. Thank-you: the buyer's browser asks for its reference and shows the piece numbers.
+  const ref = prop(o.note_attributes, PURCHASE_REF_ATTR);
+  if (isPurchaseRef(ref) && pieces.length) {
+    await savePurchase(ref, pieces);
+    log('purchase_ref_saved', { order: o.id, pieces: pieces.length });
+  }
+
+  // 4. Number and PDF locations on the Shopify order (safe to repeat).
   if (adminConfigured() && units.length) {
     const notes: EditionNote[] = [];
     for (const key of units) {
@@ -150,7 +160,7 @@ export async function processPaidOrder(o: PaidOrder): Promise<void> {
     log('admin_not_configured', { order: o.id });
   }
 
-  // 4. GA purchase, once per order.
+  // 5. GA purchase, once per order.
   if (gaServerConfigured() && items.length) {
     await runOnce('purchase', String(o.id), async () => {
       await sendPurchase({

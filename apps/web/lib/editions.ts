@@ -4,6 +4,7 @@
  */
 import { Redis } from '@upstash/redis';
 import type { Source } from '@cwrapped/core';
+import type { PurchasePiece } from './purchaseRef';
 
 const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '';
 const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
@@ -66,4 +67,19 @@ export async function saveUnit(unitKey: string, data: Partial<UnitRecord>): Prom
 
 export async function loadUnit(unitKey: string): Promise<Partial<UnitRecord>> {
   return ((await redis().hgetall(`order-unit:${unitKey}`)) ?? {}) as Partial<UnitRecord>;
+}
+
+/** Purchase references are kept 180 days: long enough to thank whoever comes back. */
+const PURCHASE_TTL = 60 * 60 * 24 * 180;
+
+/** Purchase reference → the pieces of that paid order (safe to repeat on webhook retries). */
+export async function savePurchase(ref: string, pieces: PurchasePiece[]): Promise<void> {
+  await redis().set(`purchase-ref:${ref}`, JSON.stringify(pieces), { ex: PURCHASE_TTL });
+}
+
+/** The pieces of a paid order, or null while it isn't paid (or the reference is unknown). */
+export async function loadPurchase(ref: string): Promise<PurchasePiece[] | null> {
+  const v = await redis().get<PurchasePiece[] | string>(`purchase-ref:${ref}`);
+  if (!v) return null;
+  return typeof v === 'string' ? (JSON.parse(v) as PurchasePiece[]) : v;
 }
