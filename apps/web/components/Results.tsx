@@ -129,14 +129,34 @@ function useCardShare(stats: WrappedStats, handle: string) {
 
 type CardShare = ReturnType<typeof useCardShare>;
 
+/** The order panel's handle field; the share box links to it (one handle for pack and card). */
+const HANDLE_INPUT_ID = 'wrapped-handle';
+
 function ShareBox({ share }: { share: CardShare }) {
-  const { stats, format, pick, busy, run, note, copyOk, touch, nativeOk, shareNative, shareLink } = share;
+  const { stats, handle, format, pick, busy, run, note, copyOk, touch, nativeOk, shareNative, shareLink } = share;
   return (
     <section className="share-box" aria-label="Comparte tu tarjeta">
       <div className="share-head">
         <h3>Comparte tu tarjeta</h3>
         <span className="label">gratis</span>
       </div>
+      {!handle && (
+        <p className="share-hint">
+          Pon tu handle en{' '}
+          <a
+            href={`#${HANDLE_INPUT_ID}`}
+            onClick={(e) => {
+              e.preventDefault();
+              const el = document.getElementById(HANDLE_INPUT_ID) as HTMLInputElement | null;
+              el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+              el?.focus({ preventScroll: true });
+            }}
+          >
+            Nombre en el empaque
+          </a>{' '}
+          y sale en tu tarjeta.
+        </p>
+      )}
       <div className="seg" role="group" aria-label="Formato">
         <button aria-pressed={format === 'x'} onClick={() => pick('x')}>
           X 1200×675
@@ -255,6 +275,7 @@ function OrderPanel({ stats, aggregate, handle, onHandle, edition }: Props) {
           <span>@</span>
           <input
             ref={input}
+            id={HANDLE_INPUT_ID}
             value={handle}
             maxLength={HANDLE_MAX}
             placeholder="tu_handle"

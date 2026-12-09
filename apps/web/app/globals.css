@@ -158,6 +158,8 @@ code { font-family: var(--mono); }
 .cta-text small { font-weight: 400; font-size: 12px; opacity: 0.75; }
 .share-box { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); background: var(--panel); border-radius: 14px; padding: 18px 22px; }
 .share-box p { margin: 0; font-size: 12px; color: var(--dim); }
+.share-box .share-hint { font-size: 13px; color: var(--soft); background: var(--accent-tint); border: 1px dashed var(--accent); border-radius: 8px; padding: 8px 10px; }
+.share-box .share-hint a { color: var(--accent-text); font-weight: 700; }
 .share-box .seg { display: grid; grid-template-columns: 1fr 1fr; }
 .share-head { display: flex; align-items: baseline; justify-content: space-between; }
 .share-head h3 { margin: 0; font-family: var(--display); font-size: 18px; color: var(--ink); }

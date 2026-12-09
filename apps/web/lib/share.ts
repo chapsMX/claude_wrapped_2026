@@ -14,13 +14,13 @@ export function shareUrl(stats: WrappedStats, network: Network | 'native'): stri
   return `${SITE_URL}${SOURCES[stats.source].path}?${q}`;
 }
 
-/** Post text: three key numbers, all from deriveStats(). The handle and the file never go in. */
+/** Post text: three key numbers, all from deriveStats(), then the invitation (the link goes right after it). The handle and the file never go in. */
 export function shareText(stats: WrappedStats): string {
   const third =
     stats.source === 'claude-code'
       ? `${fmtCompact(stats.codeLines)} líneas de código`
       : `${fmtCompact(stats.words.total)} palabras`;
-  return `Mi ${SHARE_NAME[stats.source]} Wrapped ${stats.year}: Claude trabajó ${fmtHours(stats.workHours)} por mí, ${third} y ${fmtInt(stats.activeDays)} días activo.`;
+  return `Mis números de ${SHARE_NAME[stats.source]} en el ${stats.year}: Claude trabajó ${fmtHours(stats.workHours)} por mí, ${third} y ${fmtInt(stats.activeDays)} días activo. Consigue los tuyos en:`;
 }
 
 /** Share links. Facebook and LinkedIn only take the URL; they show its preview. */
