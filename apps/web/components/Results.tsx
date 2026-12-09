@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { Aggregate, WrappedStats } from '@cwrapped/core';
 import { canCopyImage, copyPng, downloadPng, render } from '@/lib/exportImage';
@@ -11,9 +12,10 @@ import { sourceParam, track } from '@/lib/analytics';
 import { CARD_SIZE, StoryCard, XCard, type CardFormat } from './ShareCard';
 import { PackBack, PackFront, PACK_SIZE } from './Packaging';
 import { Scaled } from './Scaled';
+import { ProductGallery } from './ProductGallery';
 import { SOURCES } from '@/lib/sources';
 
-const fmtMxn = (n: number) => `$${n.toLocaleString('es-MX', { maximumFractionDigits: 2 })} MXN`;
+const fmtMxn = (n: number) => `$${n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 type Props = {
   stats: WrappedStats;
@@ -353,11 +355,15 @@ function OrderPanel({ stats, aggregate, handle, onHandle, edition }: Props) {
         <Thanks purchase={purchase} source={stats.source} onAnother={() => setAnother(true)} />
       ) : (
         <>
-          <h3>Figura + empaque con tus stats</h3>
-          {edition && <p className="price">{fmtMxn(edition.price)}</p>}
-          <p className="order-specs">Figura 60 × 40 mm · pieza numerada · envíos a México</p>
+          <h3 className="order-title">Figura con tus estadísticas</h3>
+          {edition && (
+            <p className="price">
+              {fmtMxn(edition.price)} <span className="price-ship">+ Envío</span>
+            </p>
+          )}
+          <p className="order-specs">Envío exclusivo a México</p>
+          <ProductGallery source={stats.source} />
           <label className="order-handle">
-            <span className="label">Nombre en el empaque</span>
             <span className="handle">
               <span>@</span>
               <input
@@ -365,11 +371,11 @@ function OrderPanel({ stats, aggregate, handle, onHandle, edition }: Props) {
                 id={HANDLE_INPUT_ID}
                 value={handle}
                 maxLength={HANDLE_MAX}
-                placeholder="tu_handle"
+                placeholder="tu_handle (Nombre en empaque)"
                 autoComplete="off"
                 autoCapitalize="off"
                 spellCheck={false}
-                aria-label="Tu handle"
+                aria-label="Nombre en el empaque (tu handle)"
                 onChange={(e) => {
                   onHandle(cleanHandle(e.target.value));
                   if (note) setNote('');
@@ -392,8 +398,8 @@ function OrderPanel({ stats, aggregate, handle, onHandle, edition }: Props) {
               {note}
             </p>
           )}
-          <p className="label" style={{ margin: 0 }}>
-            Solo mandamos tus números para imprimir, nunca tus chats.
+          <p className="label order-legal">
+            Al ordenar aceptas los <Link href="/terminos">términos y condiciones</Link> y el <Link href="/privacidad">aviso de privacidad</Link>.
           </p>
         </>
       )}
@@ -407,6 +413,23 @@ export function Results(props: Props) {
   const [side, setSide] = useState<Side>('front');
   const share = useCardShare(stats, handle);
   const viewer = useRef<HTMLDivElement>(null);
+  const orderCol = useRef<HTMLDivElement>(null);
+  // Two-column layout: the pack preview (web only, independent of the PDF) grows to the right column's height.
+  const [colHeight, setColHeight] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    const el = orderCol.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const wide = window.matchMedia('(min-width: 821px)');
+    const update = () => setColHeight(wide.matches ? el.offsetHeight : undefined);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    wide.addEventListener('change', update);
+    return () => {
+      ro.disconnect();
+      wide.removeEventListener('change', update);
+    };
+  }, []);
 
   // packaging_preview_viewed: once, when the pack is at least half on screen.
   useEffect(() => {
@@ -439,11 +462,11 @@ export function Results(props: Props) {
               </button>
           </div>
           <div className="pack-viewer" ref={viewer}>
-            <Scaled width={PACK_SIZE.width} height={PACK_SIZE.height} className="shadow">
+            <Scaled width={PACK_SIZE.width} height={PACK_SIZE.height} className="shadow" fitHeight={colHeight} maxScale={colHeight ? 1.4 : 1}>
               {side === 'front' ? <PackFront stats={stats} handle={handle} /> : <PackBack stats={stats} handle={handle} />}
             </Scaled>
           </div>
-          <div className="order-col">
+          <div className="order-col" ref={orderCol}>
             <OrderPanel {...props} />
             <ShareBox share={share} />
           </div>

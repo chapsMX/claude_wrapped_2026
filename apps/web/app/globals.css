@@ -236,3 +236,50 @@ code { font-family: var(--mono); }
   .source-cols { grid-template-columns: minmax(0, 1fr); }
   .source-side .drop { flex: none; min-height: 150px; }
 }
+
+/* Legal pages (/terminos, /privacidad) and their links */
+.footer-right { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; }
+.legal-links { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; }
+.legal-links a, .order-legal a { color: var(--dim); text-decoration: underline; }
+.legal-links a:hover, .order-legal a:hover { color: var(--accent-text); }
+.order-legal { margin: -4px 0 0; font-size: 12px; }
+.topbar a.brand { color: inherit; text-decoration: none; }
+.legal { max-width: 760px; width: 100%; margin: 0 auto; color: var(--soft); font-size: 15px; line-height: 1.65; }
+.legal h1 { margin: 0 0 8px; font-family: var(--display); font-size: clamp(32px, 5vw, 48px); line-height: 1.05; letter-spacing: -0.03em; color: var(--ink); }
+.legal h2 { margin: 36px 0 10px; font-family: var(--display); font-size: 22px; line-height: 1.2; color: var(--ink); }
+.legal p, .legal ul, .legal ol { margin: 0 0 12px; }
+.legal ul, .legal ol { padding-left: 22px; }
+.legal li { margin: 4px 0; }
+.legal strong { color: var(--ink); }
+.legal a { color: var(--accent-text); }
+.legal code { font-size: 0.92em; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+.legal blockquote { margin: 0 0 12px; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--panel); }
+.legal-table { overflow-x: auto; margin: 4px 0 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.legal table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.5; }
+.legal th, .legal td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.legal th { color: var(--ink); font-weight: 700; background: var(--accent-tint); }
+.legal tr:last-child td { border-bottom: 0; }
+@media (max-width: 600px) { .legal { font-size: 14px; } .legal table { font-size: 13px; min-width: 520px; } }
+
+/* Product photos in the order panel */
+.gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.gallery-thumb { padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); cursor: zoom-in; aspect-ratio: 1; transition: border-color .15s, transform .15s; }
+.gallery-thumb:hover, .gallery-thumb:focus-visible { border-color: var(--accent); transform: translateY(-1px); }
+.gallery-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gallery-viewer { padding: 0; border: 0; background: transparent; max-width: min(92vw, 1100px); max-height: 92vh; overflow: visible; }
+.gallery-viewer::backdrop { background: var(--backdrop, rgba(43, 33, 24, .72)); }
+.gallery-viewer figure { position: relative; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.gallery-viewer figure > img { display: block; max-width: 100%; max-height: calc(92vh - 56px); width: auto; height: auto; margin: 0 auto; border-radius: 12px; background: var(--panel); box-shadow: var(--shadow); }
+.gallery-viewer figcaption { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--cream, #FFF7EE); font-size: 13px; text-align: center; }
+.gallery-nav, .gallery-close { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px; width: 36px; height: 36px; font-size: 18px; line-height: 1; cursor: pointer; flex: 0 0 auto; }
+.gallery-nav:hover, .gallery-close:hover { border-color: var(--accent); color: var(--accent-text); }
+.gallery-close { position: absolute; top: -14px; right: -14px; box-shadow: var(--shadow); }
+@media (max-width: 600px) { .gallery-close { top: 8px; right: 8px; } }
+.gallery-viewer figcaption span { background: var(--brown); color: var(--cream, #FFF7EE); padding: 6px 12px; border-radius: 999px; line-height: 1.35; }
+
+/* Order panel: one-line title (12.66 em of Space Grotesk 700), "+ Envío" next to the price, shorter button */
+.order-panel { container-type: inline-size; }
+.order-panel h3.order-title { white-space: nowrap; font-size: min(24px, calc(100cqi / 12.9)); }
+.order-panel .price-ship { font-size: 16px; font-weight: 500; color: var(--soft); letter-spacing: 0; }
+.order-panel .btn.cta { padding-top: 9px; padding-bottom: 9px; }
+@media (max-width: 600px) { .order-handle input::placeholder { font-size: 13px; } }

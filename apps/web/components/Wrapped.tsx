@@ -7,6 +7,7 @@ import { stashCurrentHash, takeCliHash } from '@/lib/cliHash';
 import { sortInputs, type ExportLink, type Picked } from '@/lib/inputs';
 import { clearWrapped, loadWrapped, saveWrapped } from '@/lib/store';
 import { clearPurchases } from '@/lib/purchase';
+import { LegalLinks } from './LegalLinks';
 import { SITE_HOST, YEAR } from '@/lib/site';
 import { SOURCES } from '@/lib/sources';
 import { Faq, Hero, SourcePanel, Tabs } from './Landing';
@@ -211,11 +212,14 @@ export function Wrapped({ source, edition }: { source: Source; edition: Edition 
 
       <footer className="footer">
         <span>Hecho en México · No afiliado a Anthropic · Tus datos nunca salen de tu compu.</span>
-        {phase === 'results' && (
-          <button className="linklike" onClick={reset}>
-            Borrar mis números de {info.label} de este navegador
-          </button>
-        )}
+        <span className="footer-right">
+          <LegalLinks />
+          {phase === 'results' && (
+            <button className="linklike" onClick={reset}>
+              Borrar mis números de {info.label} de este navegador
+            </button>
+          )}
+        </span>
       </footer>
     </main>
   );

@@ -40,7 +40,8 @@ const corner = (pos: CSSProperties): CSSProperties => ({ position: 'absolute', w
 const cornerLine = `2px solid ${T.accent}`;
 
 /** `edition`: the piece number, assigned at payment. The web preview shows the placeholder. */
-type Props = { stats: WrappedStats; handle: string; edition?: number };
+/** print: the PDF for the printer, which leaves out the euroslot guide (the die is cut apart). */
+type Props = { stats: WrappedStats; handle: string; edition?: number; print?: boolean };
 
 const atHandle = (handle: string) => `@${handle || 'tu_handle'}`;
 const hasExport = (s: WrappedStats) => s.source === 'claude-ai';
@@ -63,7 +64,7 @@ function Euroslot() {
   );
 }
 
-export function PackFront({ stats, handle, edition = EDITION_PLACEHOLDER }: Props) {
+export function PackFront({ stats, handle, edition = EDITION_PLACEHOLDER, print = false }: Props) {
   const info = SOURCES[stats.source];
   // Same order for both services: work → volume → chats/sessions → tokens. Cost and energy
   // go on the back as estimates ("costo a precio de API", never "gasto").
@@ -86,7 +87,7 @@ export function PackFront({ stats, handle, edition = EDITION_PLACEHOLDER }: Prop
 
   return (
     <div style={sheet}>
-      <Euroslot />
+      {!print && <Euroslot />}
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
         <h1 style={{ margin: 0, fontFamily: DISPLAY, fontWeight: 700, fontSize: titleSize, lineHeight: 0.95, letterSpacing: '-0.037em', color: T.ink, textAlign: 'center', whiteSpace: 'nowrap' }}>
           {title}
@@ -107,15 +108,25 @@ export function PackFront({ stats, handle, edition = EDITION_PLACEHOLDER }: Prop
 
       <div style={{ display: 'flex', gap: 16, alignItems: 'stretch' }}>
         <div style={{ flex: '0 0 283px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 8, padding: 8, borderRadius: 12, background: T.blister, border: `1px solid ${T.line}` }}>
-          {/* 70 × 50 mm: ~1 cm of room around the 60 × 40 mm figure. */}
+          {/* Slot for the 60 × 40 mm figure. */}
           <div style={{ position: 'relative', height: 189, borderRadius: 8, border: `1px dashed ${T.dim}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
             <div aria-hidden style={corner({ top: 7, left: 7, borderTop: cornerLine, borderLeft: cornerLine })} />
             <div aria-hidden style={corner({ top: 7, right: 7, borderTop: cornerLine, borderRight: cornerLine })} />
             <div aria-hidden style={corner({ bottom: 7, left: 7, borderBottom: cornerLine, borderLeft: cornerLine })} />
             <div aria-hidden style={corner({ bottom: 7, right: 7, borderBottom: cornerLine, borderRight: cornerLine })} />
-            <ClaudeMark style={{ width: 96, height: 96, marginTop: -18, display: 'block' }} />
-            <span style={{ position: 'absolute', left: 0, right: 0, bottom: 26, textAlign: 'center', color: T.dim }}>
-              <span style={{ color: T.accent }}>SLOT_01 · figura</span> · 70 × 50 mm
+            <ClaudeMark style={{ width: 116, height: 116, marginTop: -14, display: 'block' }} />
+            {/* Web preview only: the figure in its blister, over the slot. The PDF keeps the logo, the real figure goes on top. */}
+            {!print && (
+              // Plain <img>: the pack also renders outside Next (tests). empaqueFigura.webp is a 720 px copy of empaqueFigura.png.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src="/empaqueFigura.webp"
+                alt="Figura impresa en 3D dentro de su blister"
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', borderRadius: 7, zIndex: 1 }}
+              />
+            )}
+            <span style={{ position: 'absolute', left: 0, right: 0, bottom: 6, lineHeight: 1, textAlign: 'center', color: T.dim }}>
+              <span style={{ color: T.accent }}>SLOT_01 · figura</span> · 60 × 40 mm
             </span>
           </div>
           <div style={{ height: 44, boxSizing: 'border-box', borderRadius: 8, background: T.accent, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '0 10px' }}>
@@ -172,7 +183,7 @@ export function PackFront({ stats, handle, edition = EDITION_PLACEHOLDER }: Prop
 
 const BARCODE = [3, 1, 2, 1, 4, 1, 1, 2, 3, 1, 2, 4, 1, 1, 3, 2, 1, 2, 1, 4, 2, 1, 3, 1, 1, 2, 4, 1, 2, 1, 3, 1, 2, 2, 1, 4, 1, 2, 1, 3];
 
-export function PackBack({ stats, handle, edition = EDITION_PLACEHOLDER }: Props) {
+export function PackBack({ stats, handle, edition = EDITION_PLACEHOLDER, print = false }: Props) {
   const peak = stats.peak ? `pico: ${WEEKDAYS_SHORT[stats.peak.weekday]} ${fmtHour(stats.peak.hour)}` : 'pico: —';
   const humanPct = stats.words.total ? Math.round((stats.words.human / stats.words.total) * 100) : 50;
   const topMax = stats.tools.top[0]?.calls ?? 0;
@@ -198,14 +209,18 @@ export function PackBack({ stats, handle, edition = EDITION_PLACEHOLDER }: Props
   const who = atHandle(handle);
   const tokens = `${fmtTokens(stats.tokens.total, stats.tokens.isEstimate)} tokens${stats.tokens.isEstimate ? ' (est.)' : ''}`;
 
+  // claude.ai: the export's JSON; Claude Code: the command that made it.
+  const prompt = stats.source === 'claude-code' ? 'npx claude-code-wrapped-2026' : `cat wrapped_${stats.year}.json`;
+  // The longer command goes at 14 px so a 20-character handle still fits beside it.
+  const promptSize = stats.source === 'claude-code' ? 14 : 15;
   return (
     <div style={sheet}>
-      <Euroslot />
+      {!print && <Euroslot />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, borderBottom: `1px solid ${T.line}`, paddingBottom: 6 }}>
-        <h1 style={{ margin: 0, fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap' }}>
-          <span style={{ background: T.accent, color: T.cream, padding: '0 5px', borderRadius: 3 }}>$</span> cat wrapped_{stats.year}.json
+        <h1 style={{ margin: 0, fontSize: promptSize, fontWeight: 700, whiteSpace: 'nowrap' }}>
+          <span style={{ background: T.accent, color: T.cream, padding: '0 5px', borderRadius: 3 }}>$</span> {prompt}
         </h1>
-        <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: fitDisplay(who, INNER - monoWidth(`$ cat wrapped_${stats.year}.json`, 15) - 26, 20, 12), color: T.accent, whiteSpace: 'nowrap' }}>{who}</span>
+        <span style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: fitDisplay(who, INNER - monoWidth(`$ ${prompt}`, promptSize) - 26, 20, 12), color: T.accent, whiteSpace: 'nowrap' }}>{who}</span>
       </div>
 
       <div style={{ ...panel, gap: 6 }}>
